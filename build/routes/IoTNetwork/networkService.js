@@ -23,13 +23,57 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.NETWORK_CONTEXT_TYPE = void 0;
+exports.findNetworkContextOfNode = findNetworkContextOfNode;
+exports.createNetworkServiceForContext = createNetworkServiceForContext;
+exports.findOrCreateBmsNetwork = findOrCreateBmsNetwork;
 const spinal_model_bmsnetwork_1 = require("spinal-model-bmsnetwork");
-let instance = null;
-function getInstance() {
-    if (instance === null) {
-        instance = new spinal_model_bmsnetwork_1.NetworkService();
-    }
-    return instance;
+const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
+exports.NETWORK_CONTEXT_TYPE = 'Network';
+// No shared NetworkService instance: it kept the context of the last init() call
+// between requests, and init() finds its context by name only.
+/**
+ * The network context (type `Network`) the node really belongs to. A node can
+ * also be in other contexts (groups, workflows...), so its first context is not it.
+ */
+async function findNetworkContextOfNode(spinalAPIMiddleware, profileId, node) {
+    const graph = await spinalAPIMiddleware.getProfileGraph(profileId);
+    const contexts = await graph.getChildren('hasContext');
+    return contexts.find((context) => context.getType().get() === exports.NETWORK_CONTEXT_TYPE &&
+        node.belongsToContext(context));
 }
-exports.default = getInstance;
+/**
+ * A NetworkService bound to a network context, for adding nodes under an existing
+ * parent. Unlike the shared instance + init(), it keeps no state between requests
+ * and creates nothing in the context ("NetworkVirtual" network).
+ */
+function createNetworkServiceForContext(context, parent) {
+    //@ts-ignore
+    spinal_env_viewer_graph_service_1.SpinalGraphService._addNode(context);
+    //@ts-ignore
+    spinal_env_viewer_graph_service_1.SpinalGraphService._addNode(parent);
+    const networkService = new spinal_model_bmsnetwork_1.NetworkService(false);
+    // contextId is private in NetworkService, it is set by init() otherwise
+    networkService.contextId = context
+        .getId()
+        .get();
+    return networkService;
+}
+/**
+ * The BmsNetwork named `networkName` at the root of a network context, created if
+ * missing (what NetworkService.init() did, minus its lookup of the context by name).
+ */
+async function findOrCreateBmsNetwork(context, networkName, networkType) {
+    const children = await context.getChildrenInContext(context);
+    const existing = children.find((child) => child.getType().get() === spinal_model_bmsnetwork_1.SpinalBmsNetwork.nodeTypeName &&
+        child.info.networkName?.get() === networkName);
+    if (existing)
+        return { network: existing, created: false };
+    const networkService = createNetworkServiceForContext(context, context);
+    const info = await networkService.createNewBmsNetwork(context.getId().get(), networkType, networkName);
+    return {
+        network: spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(info.id.get()),
+        created: true,
+    };
+}
 //# sourceMappingURL=networkService.js.map
