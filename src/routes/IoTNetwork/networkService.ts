@@ -23,6 +23,11 @@
  */
 
 import { NetworkService } from 'spinal-model-bmsnetwork'
+import { SpinalGraphService } from 'spinal-env-viewer-graph-service';
+import type { SpinalContext, SpinalNode } from 'spinal-model-graph';
+import type { ISpinalAPIMiddleware } from '../../interfaces';
+
+export const NETWORK_CONTEXT_TYPE = 'Network';
 
 let instance = null;
 function getInstance(): NetworkService {
@@ -32,3 +37,42 @@ function getInstance(): NetworkService {
   return instance;
 }
 export default getInstance
+
+/**
+ * The network context (type `Network`) the node really belongs to. A node can
+ * also be in other contexts (groups, workflows...), so its first context is not it.
+ */
+export async function findNetworkContextOfNode(
+  spinalAPIMiddleware: ISpinalAPIMiddleware,
+  profileId: string,
+  node: SpinalNode
+): Promise<SpinalContext | undefined> {
+  const graph = await spinalAPIMiddleware.getProfileGraph(profileId);
+  const contexts = await graph.getChildren('hasContext');
+  return contexts.find(
+    (context): context is SpinalContext =>
+      context.getType().get() === NETWORK_CONTEXT_TYPE &&
+      node.belongsToContext(context as SpinalContext)
+  );
+}
+
+/**
+ * A NetworkService bound to a network context, for adding nodes under an existing
+ * parent. Unlike the shared instance + init(), it keeps no state between requests
+ * and creates nothing in the context ("NetworkVirtual" network).
+ */
+export function createNetworkServiceForContext(
+  context: SpinalContext,
+  parent: SpinalNode
+): NetworkService {
+  //@ts-ignore
+  SpinalGraphService._addNode(context);
+  //@ts-ignore
+  SpinalGraphService._addNode(parent);
+  const networkService = new NetworkService(false);
+  // contextId is private in NetworkService, it is set by init() otherwise
+  (networkService as unknown as { contextId: string }).contextId = context
+    .getId()
+    .get();
+  return networkService;
+}
