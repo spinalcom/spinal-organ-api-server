@@ -22,21 +22,15 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import { NetworkService } from 'spinal-model-bmsnetwork'
+import { NetworkService, SpinalBmsNetwork } from 'spinal-model-bmsnetwork'
 import { SpinalGraphService } from 'spinal-env-viewer-graph-service';
 import type { SpinalContext, SpinalNode } from 'spinal-model-graph';
 import type { ISpinalAPIMiddleware } from '../../interfaces';
 
 export const NETWORK_CONTEXT_TYPE = 'Network';
 
-let instance = null;
-function getInstance(): NetworkService {
-  if (instance === null) {
-    instance = new NetworkService();
-  }
-  return instance;
-}
-export default getInstance
+// No shared NetworkService instance: it kept the context of the last init() call
+// between requests, and init() finds its context by name only.
 
 /**
  * The network context (type `Network`) the node really belongs to. A node can
@@ -75,4 +69,33 @@ export function createNetworkServiceForContext(
     .getId()
     .get();
   return networkService;
+}
+
+/**
+ * The BmsNetwork named `networkName` at the root of a network context, created if
+ * missing (what NetworkService.init() did, minus its lookup of the context by name).
+ */
+export async function findOrCreateBmsNetwork(
+  context: SpinalContext,
+  networkName: string,
+  networkType: string
+): Promise<{ network: SpinalNode; created: boolean }> {
+  const children = await context.getChildrenInContext(context);
+  const existing = children.find(
+    (child) =>
+      child.getType().get() === SpinalBmsNetwork.nodeTypeName &&
+      child.info.networkName?.get() === networkName
+  );
+  if (existing) return { network: existing, created: false };
+
+  const networkService = createNetworkServiceForContext(context, context);
+  const info = await networkService.createNewBmsNetwork(
+    context.getId().get(),
+    networkType,
+    networkName
+  );
+  return {
+    network: SpinalGraphService.getRealNode(info.id.get()),
+    created: true,
+  };
 }

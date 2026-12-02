@@ -22,13 +22,9 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
-const networkService_1 = __importDefault(require("../networkService"));
-const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const requestUtilities_1 = require("../../../utilities/requestUtilities");
+const networkService_1 = require("../networkService");
 module.exports = function (logger, app, spinalAPIMiddleware) {
     /**
      * @swagger
@@ -39,12 +35,8 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
      *         - write
      *     summary: Create a network in a network context
      *     description: >-
-     *       Adds a `BmsNetwork` to an existing context of type `Network`.
-     *
-     *
-     *       The creation is **not awaited** : the route answers **200 with an empty body** as soon as the
-     *       write is started, and returns no ID for the new network. Read the context back with
-     *       `/api/v1/Network/list` to get it.
+     *       Adds a `BmsNetwork` to an existing context of type `Network`. If the context already has a
+     *       network with this name, that network is returned and nothing is created.
      *     tags:
      *       - IoTNetwork & Time Series
      *     requestBody:
@@ -68,33 +60,57 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
      *                 description: Free-text type of the network.
      *     responses:
      *       200:
-     *         description: The creation was started. The body is empty.
+     *         description: The network (created, or the existing one with this name).
+     *         content:
+     *           application/json:
+     *             schema:
+     *               type: object
+     *               properties:
+     *                 staticId:
+     *                   type: string
+     *                 name:
+     *                   type: string
+     *                 type:
+     *                   type: string
+     *                 created:
+     *                   type: boolean
+     *                   description: false when a network with this name already existed.
      *       400:
-     *         description: The context could not be loaded, or the network could not be created.
+     *         description: >-
+     *           Invalid body, the node is not a context of type `Network`, or the network could not be
+     *           created.
      *       401:
      *         description: The profile is not allowed to write on this context.
      */
-    app.post("/api/v1/Network/create", async (req, res, next) => {
+    app.post('/api/v1/Network/create', async (req, res) => {
         try {
+            const body = req.body ?? {};
+            const contextDynamicId = Number(body.IoTNetworkContext_DynamicId);
+            if (!Number.isInteger(contextDynamicId)) {
+                return res.status(400).send('IoTNetworkContext_DynamicId must be an integer');
+            }
+            if (typeof body.NetworkName !== 'string' || body.NetworkName.trim() === '') {
+                return res.status(400).send('NetworkName is required');
+            }
             const profileId = (0, requestUtilities_1.getProfileId)(req);
-            const context = await spinalAPIMiddleware.load(parseInt(req.body.IoTNetworkContext_DynamicId), profileId);
-            // @ts-ignore
-            spinal_env_viewer_graph_service_1.SpinalGraphService._addNode(context);
-            const configService = {
-                contextName: context.getName().get(),
-                contextType: "IoTNetwork",
-                networkName: req.body.NetworkName,
-                networkType: req.body.NetworkTypeName
-            };
-            const graph = await spinalAPIMiddleware.getProfileGraph(profileId);
-            (0, networkService_1.default)().init(graph, configService, true);
+            const context = await spinalAPIMiddleware.load(contextDynamicId, profileId);
+            // The id given used to be trusted as is: any context (a workflow...) got a network.
+            if (context?.getType().get() !== networkService_1.NETWORK_CONTEXT_TYPE) {
+                return res.status(400).send(`the node is not a context of type ${networkService_1.NETWORK_CONTEXT_TYPE}`);
+            }
+            const { network, created } = await (0, networkService_1.findOrCreateBmsNetwork)(context, body.NetworkName, body.NetworkTypeName ?? '');
+            return res.json({
+                staticId: network.getId().get(),
+                name: network.getName().get(),
+                type: network.getType().get(),
+                created,
+            });
         }
         catch (error) {
-            if (error.code && error.message)
+            if (error?.code && error?.message)
                 return res.status(error.code).send(error.message);
-            res.status(400).send();
+            return res.status(400).send(error?.message);
         }
-        res.json();
     });
 };
 //# sourceMappingURL=createBmsNetwork.js.map

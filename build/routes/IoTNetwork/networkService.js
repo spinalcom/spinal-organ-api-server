@@ -26,17 +26,12 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.NETWORK_CONTEXT_TYPE = void 0;
 exports.findNetworkContextOfNode = findNetworkContextOfNode;
 exports.createNetworkServiceForContext = createNetworkServiceForContext;
+exports.findOrCreateBmsNetwork = findOrCreateBmsNetwork;
 const spinal_model_bmsnetwork_1 = require("spinal-model-bmsnetwork");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 exports.NETWORK_CONTEXT_TYPE = 'Network';
-let instance = null;
-function getInstance() {
-    if (instance === null) {
-        instance = new spinal_model_bmsnetwork_1.NetworkService();
-    }
-    return instance;
-}
-exports.default = getInstance;
+// No shared NetworkService instance: it kept the context of the last init() call
+// between requests, and init() finds its context by name only.
 /**
  * The network context (type `Network`) the node really belongs to. A node can
  * also be in other contexts (groups, workflows...), so its first context is not it.
@@ -63,5 +58,22 @@ function createNetworkServiceForContext(context, parent) {
         .getId()
         .get();
     return networkService;
+}
+/**
+ * The BmsNetwork named `networkName` at the root of a network context, created if
+ * missing (what NetworkService.init() did, minus its lookup of the context by name).
+ */
+async function findOrCreateBmsNetwork(context, networkName, networkType) {
+    const children = await context.getChildrenInContext(context);
+    const existing = children.find((child) => child.getType().get() === spinal_model_bmsnetwork_1.SpinalBmsNetwork.nodeTypeName &&
+        child.info.networkName?.get() === networkName);
+    if (existing)
+        return { network: existing, created: false };
+    const networkService = createNetworkServiceForContext(context, context);
+    const info = await networkService.createNewBmsNetwork(context.getId().get(), networkType, networkName);
+    return {
+        network: spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(info.id.get()),
+        created: true,
+    };
 }
 //# sourceMappingURL=networkService.js.map
