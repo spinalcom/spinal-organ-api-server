@@ -26,6 +26,7 @@ import { ISpinalAPIMiddleware } from '../../interfaces';
 import * as express from 'express';
 import * as fs from 'fs';
 import { getProfileId } from '../../utilities/requestUtilities';
+import { hubFileRequest } from '../../utilities/hubFileRequest';
 const mime = require('mime-types');
 
 module.exports = function (
@@ -98,7 +99,7 @@ module.exports = function (
       );
       const { http, hubUri } = getHost(spinalAPIMiddleware.config);
       const encoding = req.query.encoding || 'binary';
-      await down(node, http, hubUri, res, encoding);
+      await down(node, http, hubUri, res, encoding, spinalAPIMiddleware.conn);
     } catch (error) {
       console.log(error);
       res.status(400).send('ko');
@@ -106,13 +107,19 @@ module.exports = function (
   });
 };
 
-function down(file, http, hubUri, res, encoding): Promise<void> {
+function down(file, http, hubUri, res, encoding, conn?): Promise<void> {
   return new Promise((resolve, reject) => {
     file.load((argPath) => {
       // const p = `${__dirname}/${path.name.get()}`;
       // const f = fs.createWriteStream(p);
-      http.get(
+      const hubReq = hubFileRequest(
+        argPath._server_id,
         `${hubUri}/sceen/_?u=${argPath._server_id}`,
+        conn
+      );
+      http.get(
+        hubReq.url,
+        { headers: hubReq.headers },
         function (response) {
           const type =
             mime.lookup(file?.name?.get()) || 'application/octet-stream';
