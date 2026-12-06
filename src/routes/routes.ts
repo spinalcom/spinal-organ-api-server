@@ -1244,6 +1244,11 @@ function routes(
     app,
     spinalAPIMiddleware
   );
+  require('./analysis/analytics/reportsAnalytic')(
+    logger,
+    app,
+    spinalAPIMiddleware
+  );
   require('./analysis/analytics/deleteAnalytic')(
     logger,
     app,
