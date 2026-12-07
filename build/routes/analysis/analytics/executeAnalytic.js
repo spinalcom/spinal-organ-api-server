@@ -15,7 +15,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
      *       - bearerAuth:
      *           - write
      *     summary: Execute a specific analytic by its ID
-     *     description: Runs the full analysis pipeline (worknode resolver → input workflow → execution workflow) for the given analytic and returns the per-work-node execution results.
+     *     description: Runs the full analysis pipeline (worknode resolver → input workflow → execution workflow) for the given analytic, for real — the blocks that write do write — and returns the per-work-node execution results, with, per work node, what ran inside each FOREACH / FILTER / IF (subWorkflows), unless "trace" is false. To run it without writing, see POST /dry-run; to run a config that is not created, POST /analysis/simulate.
      *     tags:
      *       - Analysis
      *     parameters:
@@ -25,6 +25,24 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
      *         schema:
      *           type: string
      *           description: server_id of the analytic to execute
+     *     requestBody:
+     *       required: false
+     *       content:
+     *         application/json:
+     *           schema:
+     *             type: object
+     *             properties:
+     *               trace:
+     *                 description: false leaves out the detail of the FOREACH / FILTER / IF runs (subWorkflows); { "maxRuns" n } keeps n runs per loop, plus n among those that failed (default 50)
+     *                 oneOf:
+     *                   - type: boolean
+     *                   - type: object
+     *                     properties:
+     *                       maxRuns:
+     *                         type: integer
+     *               report:
+     *                 type: boolean
+     *                 description: false keeps this run out of the analytic's execution reports (GET /reports); kept by default
      *     responses:
      *       200:
      *         description: Analytic successfully executed
@@ -57,6 +75,16 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
      *                             type: object
      *                           error:
      *                             type: string
+     *                           blockFailures:
+     *                             type: array
+     *                             description: Blocks that failed or were skipped; inside a FOREACH / FILTER / IF, "within" says which element or branch
+     *                             items:
+     *                               type: object
+     *                           subWorkflows:
+     *                             type: array
+     *                             description: Per FOREACH / FILTER / IF, its runs (element or branch) with what the blocks inside gave
+     *                             items:
+     *                               type: object
      *                 meta:
      *                   type: object
      *                   properties:
@@ -71,7 +99,17 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
             const analyticId = req.params.analyticId;
             const analysisNode = await spinalAPIMiddleware.load(parseInt(analyticId, 10), profileId);
             spinal_env_viewer_graph_service_1.SpinalGraphService._addNode(analysisNode);
-            const result = await spinal_model_analysis_1.spinalAnalysisExecutionService.executeAnalysis(analysisNode);
+            // What ran inside each FOREACH / FILTER / IF, unless asked not to — the builder's
+            // « Exécuter » shows it on the blocks inside.
+            const asked = req.body?.trace;
+            const trace = asked === false
+                ? false
+                : asked && typeof asked === 'object' && Number.isFinite(Number(asked.maxRuns))
+                    ? { maxRuns: Number(asked.maxRuns) }
+                    : true;
+            // Kept among the analytic's execution reports (GET /reports), unless "report": false.
+            const report = req.body?.report === false ? undefined : { kind: 'api' };
+            const result = await spinal_model_analysis_1.spinalAnalysisExecutionService.executeAnalysis(analysisNode, { trace, report });
             return res.json({
                 data: (0, spinal_model_analysis_1.serializeExecutionResult)(result),
                 meta: {

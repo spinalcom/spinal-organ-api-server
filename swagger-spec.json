@@ -10912,7 +10912,7 @@
           }
         ],
         "summary": "Create a network in a network context",
-        "description": "Adds a `BmsNetwork` to an existing context of type `Network`.\n\nThe creation is **not awaited** : the route answers **200 with an empty body** as soon as the write is started, and returns no ID for the new network. Read the context back with `/api/v1/Network/list` to get it.",
+        "description": "Adds a `BmsNetwork` to an existing context of type `Network`. If the context already has a network with this name, that network is returned and nothing is created.",
         "tags": [
           "IoTNetwork & Time Series"
         ],
@@ -10946,10 +10946,32 @@
         },
         "responses": {
           "200": {
-            "description": "The creation was started. The body is empty."
+            "description": "The network (created, or the existing one with this name).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "staticId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "created": {
+                      "type": "boolean",
+                      "description": "false when a network with this name already existed."
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
-            "description": "The context could not be loaded, or the network could not be created."
+            "description": "Invalid body, the node is not a context of type `Network`, or the network could not be created."
           },
           "401": {
             "description": "The profile is not allowed to write on this context."
@@ -11196,7 +11218,7 @@
           }
         ],
         "summary": "Create a network context with its first network",
-        "description": "Creates a context of type `Network` holding one `NetworkVirtual` network, and adds the context to the profile graph so the caller can see it right away.\n\nBoth names are taken as given : calling this twice with the same `contextName` reuses the existing context rather than failing. Unlike the device and endpoint create routes, this one waits for the write and returns the created nodes with their dynamic IDs.",
+        "description": "Creates a context of type `Network` holding one `NetworkVirtual` network, and adds the context to the profile graph so the caller can see it right away.\n\nCalling this twice with the same names reuses the existing `Network` context and network rather than failing. A `contextName` already used by a context of another type (a workflow, a group...) is refused with a 409, so no network is ever added to such a context.",
         "tags": [
           "IoTNetwork & Time Series"
         ],
@@ -11246,10 +11268,13 @@
             }
           },
           "400": {
-            "description": "The context or the network could not be created."
+            "description": "Invalid body, or the context or the network could not be created."
           },
           "401": {
             "description": "The profile is not allowed to write on the graph."
+          },
+          "409": {
+            "description": "A context of another type than `Network` already has this name."
           }
         }
       }
@@ -11483,7 +11508,7 @@
           }
         ],
         "summary": "Create a device under a network",
-        "description": "Creates a `BmsDevice` under an existing network. The network context is taken from the first context the network belongs to.\n\nThe creation is **not awaited** : the route answers **200 with an empty body** as soon as the write is started, and returns no ID for the new device. Read the network back with `/api/v1/Network/{id}/device_list` to get it.",
+        "description": "Creates a `BmsDevice` under an existing `BmsNetwork`, in the network context (type `Network`) the network belongs to. Nothing else is created.",
         "tags": [
           "IoTNetwork & Time Series"
         ],
@@ -11517,10 +11542,28 @@
         },
         "responses": {
           "200": {
-            "description": "The creation was started. The body is empty."
+            "description": "The device was created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "staticId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
-            "description": "The network could not be loaded, or the device could not be created."
+            "description": "Invalid body, the node is not a `BmsNetwork`, the network is in no network context, or the device could not be created."
           },
           "401": {
             "description": "The profile is not allowed to write on this network."
@@ -11687,7 +11730,7 @@
           }
         ],
         "summary": "Create an endpoint under a device",
-        "description": "Creates a `BmsEndpoint` under an existing device. The network context is taken from the first context the device belongs to.\n\nThe creation is **not awaited** : the route answers **200 with an empty body** as soon as the write is started, and returns no ID for the new endpoint. Read the device back with `/api/v1/device/{id}/endpoint_list` to get it.",
+        "description": "Creates a `BmsEndpoint` under an existing `BmsDevice`, in the network context (type `Network`) the device belongs to. Nothing else is created.",
         "tags": [
           "IoTNetwork & Time Series"
         ],
@@ -11717,7 +11760,7 @@
                   },
                   "Unit": {
                     "type": "string",
-                    "description": "Unit of the measured value. Note the capital U."
+                    "description": "Unit of the measured value. Note the capital U (`unit` is also accepted)."
                   }
                 }
               }
@@ -11726,10 +11769,28 @@
         },
         "responses": {
           "200": {
-            "description": "The creation was started. The body is empty."
+            "description": "The endpoint was created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "staticId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
-            "description": "The device could not be loaded, or the endpoint could not be created."
+            "description": "Invalid body, the node is not a `BmsDevice`, the device is in no network context, or the endpoint could not be created."
           },
           "401": {
             "description": "The profile is not allowed to write on this device."
@@ -30479,6 +30540,252 @@
           },
           "500": {
             "$ref": "#/components/responses/IErrorItemRes500"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/replay/plan": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "What a replay of the analytic over a period would do",
+        "description": "Lists the runs (one per time its CRON / INTERVAL_TIME triggers would have fired between \"from\" and \"to\"), the blocks that behave differently in a replay (not run, reading today's value, reading the past from history, writing dated points), and the problems that keep it from running. Runs nothing.",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "server_id of the analytic"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "First time to replay — epoch ms or ISO date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string",
+              "description": "Last time to replay — epoch ms or ISO date; default now"
+            }
+          },
+          {
+            "in": "query",
+            "name": "triggerIds",
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated trigger ids to replay; default every CRON and INTERVAL_TIME trigger"
+            }
+          },
+          {
+            "in": "query",
+            "name": "timeZone",
+            "schema": {
+              "type": "string",
+              "description": "IANA time zone of the CRON expressions; default this server's"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The plan — runs, triggers, ignoredTriggers, blocks, problems (empty when it can run)"
+          },
+          "400": {
+            "description": "The analytic could not be loaded"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/replay": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Start a replay of the analytic over a period",
+        "description": "Runs the analytic at every time its CRON / INTERVAL_TIME triggers would have fired between \"from\" and \"to\", as if it were that time, in the background. mode \"preview\" writes nothing and lists the points a catch-up would write; mode \"write\" writes them (a second catch-up over the same period overwrites the same points). Mails, HTTP calls that change something, tickets, attributes and current values are never touched. One replay of an analytic at a time.",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "server_id of the analytic"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "from",
+                  "mode"
+                ],
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "description": "First time to replay — epoch ms or ISO date"
+                  },
+                  "to": {
+                    "type": "string",
+                    "description": "Last time to replay — epoch ms or ISO date; default now"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "preview",
+                      "write"
+                    ]
+                  },
+                  "triggerIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeZone": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The replay job, started — poll GET /replay/{jobId}"
+          },
+          "400": {
+            "description": "The replay cannot run as asked (period, schedule, too many runs), or one is already running"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/replay/{jobId}": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "A replay job as it stands",
+        "description": "Status (running, done, cancelled, failed), progress (done / total), one summary per run, the points written (or, in a preview, that would be), and notes. runsFrom / writesFrom skip what the client already has.",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "jobId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "runsFrom",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "writesFrom",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "writesLimit",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The job"
+          },
+          "404": {
+            "description": "No such job for this analytic (finished jobs are kept an hour)"
+          }
+        }
+      },
+      "delete": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Cancel a replay job",
+        "description": "The job stops after the run in progress; its status then becomes \"cancelled\". What a catch-up already wrote stays.",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "jobId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The job, cancellation requested"
+          },
+          "404": {
+            "description": "No such job for this analytic"
           }
         }
       }

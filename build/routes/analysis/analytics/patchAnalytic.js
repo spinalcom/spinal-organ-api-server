@@ -12,7 +12,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
      *     security:
      *       - bearerAuth:
      *           - write
-     *     summary: Partially update an analytic's metadata (name / description / concurrency / status / errorPolicy)
+     *     summary: Partially update an analytic's metadata (name / description / concurrency / status / errorPolicy / reports)
      *     description: >
      *       Updates only the metadata fields present in the body — analysisName, description,
      *       concurrency, status and/or errorPolicy — leaving the workflows, anchor and triggers
@@ -49,6 +49,16 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
      *               errorPolicy:
      *                 type: string
      *                 enum: [continue, stop]
+     *               reports:
+     *                 type: object
+     *                 description: Execution reports kept — the fields given change, the others stay
+     *                 properties:
+     *                   keep:
+     *                     type: integer
+     *                   keepFailed:
+     *                     type: integer
+     *                   detailed:
+     *                     type: boolean
      *     responses:
      *       200:
      *         description: Analytic successfully patched (returns the updated details)
@@ -87,6 +97,8 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
                 patch.status = body.status;
             if (body.errorPolicy !== undefined)
                 patch.errorPolicy = body.errorPolicy;
+            if (body.reports !== undefined)
+                patch.reports = body.reports;
             await spinal_model_analysis_1.spinalAnalysisFactoryService.patchAnalysis(analyticNode, patch);
             await (0, awaitSync_1.awaitSync)(analyticNode);
             const details = await spinal_model_analysis_1.spinalAnalyticNodeManagerService.getAnalyticDetails(analyticNode);
