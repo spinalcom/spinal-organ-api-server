@@ -490,5 +490,7 @@ module.exports = [
   "../src/routes/documentary/inContext/linkFileToNodeInContext.ts",
   "../src/routes/documentary/file/downgradeFileVersion.ts",
   "../src/routes/documentary/file/readDetails.ts",
-  "../src/routes/documentary/file/downloadFile.ts"
+  "../src/routes/documentary/file/downloadFile.ts",
+  "../src/routes/analysis/analytics/replayAnalytic.ts",
+  "../src/routes/analysis/analytics/reportsAnalytic.ts"
 ]

@@ -1,7 +1,7 @@
 import * as express from 'express';
 import { getProfileId } from '../../../utilities/requestUtilities';
 import { ISpinalAPIMiddleware } from '../../../interfaces';
-import { CONCURRENCY_MODE_DEFINITIONS, ANALYSIS_STATUS_DEFINITIONS, ERROR_POLICY_DEFINITIONS, VERSION } from "spinal-model-analysis";
+import { CONCURRENCY_MODE_DEFINITIONS, ANALYSIS_STATUS_DEFINITIONS, ERROR_POLICY_DEFINITIONS, REPORT_SETTING_DEFINITIONS, VERSION } from "spinal-model-analysis";
 
 module.exports = function (logger: any, app: express.Express, spinalAPIMiddleware: ISpinalAPIMiddleware) {
 
@@ -106,6 +106,7 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
         concurrencyModes: CONCURRENCY_MODE_DEFINITIONS,
         statuses: ANALYSIS_STATUS_DEFINITIONS,
         errorPolicies: ERROR_POLICY_DEFINITIONS,
+        reports: REPORT_SETTING_DEFINITIONS,
       };
 
       return res.json({

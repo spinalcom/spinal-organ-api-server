@@ -403,6 +403,9 @@ function routes(logger: any, app: express.Application, spinalAPIMiddleware: ISpi
 
 	require("./analysis/analytics/getAnalytic")(logger, app, spinalAPIMiddleware);
 	require("./analysis/analytics/executeAnalytic")(logger, app, spinalAPIMiddleware);
+	require("./analysis/analytics/replayAnalytic")(logger, app, spinalAPIMiddleware);
+	require("./analysis/analytics/reportsAnalytic")(logger, app, spinalAPIMiddleware);
+	require("./analysis/analytics/simulateAnalytic")(logger, app, spinalAPIMiddleware);
 	require("./analysis/analytics/deleteAnalytic")(logger, app, spinalAPIMiddleware);
 	require("./analysis/analytics/modifyAnalytic")(logger, app, spinalAPIMiddleware);
 	require("./analysis/analytics/patchAnalytic")(logger, app, spinalAPIMiddleware);

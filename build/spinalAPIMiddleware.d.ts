@@ -5,7 +5,7 @@ import type { IConfig } from "./interfaces";
 import type { ISpinalAPIMiddleware } from "./interfaces/ISpinalAPIMiddleware";
 import { SpinalIOMiddleware } from "./spinalIOMiddleware";
 import { Server as SocketServer } from "socket.io";
-import { NextFunction, Request, Response } from "express";
+import { NextFunction, Request, Response } from "express-serve-static-core";
 declare class SpinalAPIMiddleware implements ISpinalAPIMiddleware {
     static instance: SpinalAPIMiddleware | null;
     loadedPtr: Map<number, Model>;

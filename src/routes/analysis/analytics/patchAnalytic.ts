@@ -15,7 +15,7 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
    *     security:
    *       - bearerAuth:
    *           - write
-   *     summary: Partially update an analytic's metadata (name / description / concurrency / status / errorPolicy)
+   *     summary: Partially update an analytic's metadata (name / description / concurrency / status / errorPolicy / reports)
    *     description: >
    *       Updates only the metadata fields present in the body — analysisName, description,
    *       concurrency, status and/or errorPolicy — leaving the workflows, anchor and triggers
@@ -52,6 +52,16 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
    *               errorPolicy:
    *                 type: string
    *                 enum: [continue, stop]
+   *               reports:
+   *                 type: object
+   *                 description: Execution reports kept — the fields given change, the others stay
+   *                 properties:
+   *                   keep:
+   *                     type: integer
+   *                   keepFailed:
+   *                     type: integer
+   *                   detailed:
+   *                     type: boolean
    *     responses:
    *       200:
    *         description: Analytic successfully patched (returns the updated details)
@@ -82,12 +92,13 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
       SpinalGraphService._addNode(analyticNode);
 
       // Only the metadata fields are patchable here; everything else is ignored.
-      const patch: Partial<Pick<IAnalysisConfigJSON, 'analysisName' | 'description' | 'concurrency' | 'status' | 'errorPolicy'>> = {};
+      const patch: Partial<Pick<IAnalysisConfigJSON, 'analysisName' | 'description' | 'concurrency' | 'status' | 'errorPolicy' | 'reports'>> = {};
       if (body.analysisName !== undefined) patch.analysisName = body.analysisName;
       if (body.description !== undefined) patch.description = body.description;
       if (body.concurrency !== undefined) patch.concurrency = body.concurrency;
       if (body.status !== undefined) patch.status = body.status;
       if (body.errorPolicy !== undefined) patch.errorPolicy = body.errorPolicy;
+      if (body.reports !== undefined) patch.reports = body.reports;
 
       await spinalAnalysisFactoryService.patchAnalysis(analyticNode, patch);
       await awaitSync(analyticNode);

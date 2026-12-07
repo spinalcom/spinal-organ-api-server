@@ -34,9 +34,7 @@ import { runSocketServer } from "spinal-organ-api-pubsub";
 import config from "./config";
 import { SpinalIOMiddleware } from "./spinalIOMiddleware";
 import { Server as SocketServer } from "socket.io";
-import { NextFunction, RequestHandler, Request, Response } from "express";
-import { ParamsDictionary } from "express-serve-static-core";
-import { ParsedQs } from "qs";
+import { NextFunction, Request, Response } from "express-serve-static-core";
 
 class SpinalAPIMiddleware implements ISpinalAPIMiddleware {
 	static instance: SpinalAPIMiddleware | null = null;

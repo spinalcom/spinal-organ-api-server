@@ -22,13 +22,10 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
-const networkService_1 = __importDefault(require("../networkService"));
-const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
+const spinal_model_bmsnetwork_1 = require("spinal-model-bmsnetwork");
 const requestUtilities_1 = require("../../../utilities/requestUtilities");
+const networkService_1 = require("../networkService");
 module.exports = function (logger, app, spinalAPIMiddleware) {
     /**
      * @swagger
@@ -39,13 +36,8 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
      *         - write
      *     summary: Create an endpoint under a device
      *     description: >-
-     *       Creates a `BmsEndpoint` under an existing device. The network context is taken from the
-     *       first context the device belongs to.
-     *
-     *
-     *       The creation is **not awaited** : the route answers **200 with an empty body** as soon as the
-     *       write is started, and returns no ID for the new endpoint. Read the device back with
-     *       `/api/v1/device/{id}/endpoint_list` to get it.
+     *       Creates a `BmsEndpoint` under an existing `BmsDevice`, in the network context (type
+     *       `Network`) the device belongs to. Nothing else is created.
      *     tags:
      *       - IoTNetwork & Time Series
      *     requestBody:
@@ -70,47 +62,66 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
      *                 description: Free-text type of the endpoint (its node type is always `BmsEndpoint`).
      *               Unit:
      *                 type: string
-     *                 description: Unit of the measured value. Note the capital U.
+     *                 description: Unit of the measured value. Note the capital U (`unit` is also accepted).
      *     responses:
      *       200:
-     *         description: The creation was started. The body is empty.
+     *         description: The endpoint was created.
+     *         content:
+     *           application/json:
+     *             schema:
+     *               type: object
+     *               properties:
+     *                 staticId:
+     *                   type: string
+     *                 name:
+     *                   type: string
+     *                 type:
+     *                   type: string
      *       400:
-     *         description: The device could not be loaded, or the endpoint could not be created.
+     *         description: >-
+     *           Invalid body, the node is not a `BmsDevice`, the device is in no network context, or
+     *           the endpoint could not be created.
      *       401:
      *         description: The profile is not allowed to write on this device.
      */
-    app.post("/api/v1/endpoint/create", async (req, res, next) => {
+    app.post('/api/v1/endpoint/create', async (req, res) => {
         try {
+            const body = req.body ?? {};
+            const deviceDynamicId = Number(body.deviceDynamicId);
+            if (!Number.isInteger(deviceDynamicId)) {
+                return res.status(400).send('deviceDynamicId must be an integer');
+            }
+            if (typeof body.name !== 'string' || body.name.trim() === '') {
+                return res.status(400).send('name is required');
+            }
             const profileId = (0, requestUtilities_1.getProfileId)(req);
-            const device = await spinalAPIMiddleware.load(parseInt(req.body.deviceDynamicId), profileId);
-            //@ts-ignore
-            spinal_env_viewer_graph_service_1.SpinalGraphService._addNode(device);
-            const contextId = await device.getContextIds();
-            const contextNetwork = spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(contextId[0]);
-            const obj = {
-                name: req.body.name,
-                type: req.body.type,
-                children: [],
-                nodeTypeName: 'BmsEndpoint',
-                Unit: req.body.Unit,
+            const device = await spinalAPIMiddleware.load(deviceDynamicId, profileId);
+            if (device?.getType().get() !== spinal_model_bmsnetwork_1.SpinalBmsDevice.nodeTypeName) {
+                return res.status(400).send(`the node is not a ${spinal_model_bmsnetwork_1.SpinalBmsDevice.nodeTypeName}`);
+            }
+            const networkContext = await (0, networkService_1.findNetworkContextOfNode)(spinalAPIMiddleware, profileId, device);
+            if (!networkContext) {
+                return res.status(400).send('the device does not belong to any network context');
+            }
+            const networkService = (0, networkService_1.createNetworkServiceForContext)(networkContext, device);
+            const endpoint = {
+                name: body.name,
+                type: body.type,
+                unit: body.Unit ?? body.unit ?? '',
+                nodeTypeName: spinal_model_bmsnetwork_1.SpinalBmsEndpoint.nodeTypeName,
             };
-            const configService = {
-                contextName: contextNetwork.getName().get(),
-                contextType: "Network",
-                networkName: "NetworkVirtual",
-                networkType: "NetworkVirtual"
-            };
-            const graph = await spinalAPIMiddleware.getProfileGraph(profileId);
-            (0, networkService_1.default)().init(graph, configService, true);
-            //@ts-ignore
-            (0, networkService_1.default)().createNewBmsEndpoint(device.getId().get(), obj);
+            const info = await networkService.createNewBmsEndpoint(device.getId().get(), endpoint);
+            return res.json({
+                staticId: info.id.get(),
+                name: info.name.get(),
+                type: info.type.get(),
+            });
         }
         catch (error) {
-            if (error.code && error.message)
+            if (error?.code && error?.message)
                 return res.status(error.code).send(error.message);
-            res.status(400).send();
+            return res.status(400).send(error?.message);
         }
-        res.json();
     });
 };
 //# sourceMappingURL=createEndPoint.js.map

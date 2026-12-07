@@ -22,13 +22,16 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-// import spinalAPIMiddleware from '../../../spinalAPIMiddleware';
 import * as express from 'express';
-import { NetworkService, ConfigService } from 'spinal-model-bmsnetwork'
-import getInstance from "../networkService";
-import { SpinalContext, SpinalGraphService } from 'spinal-env-viewer-graph-service';
+import { SpinalBmsDevice, SpinalBmsNetwork } from 'spinal-model-bmsnetwork';
+import type { InputDataDevice } from 'spinal-model-bmsnetwork';
+import type { SpinalNode } from 'spinal-model-graph';
 import { getProfileId } from '../../../utilities/requestUtilities';
 import { ISpinalAPIMiddleware } from '../../../interfaces';
+import {
+  createNetworkServiceForContext,
+  findNetworkContextOfNode,
+} from '../networkService';
 
 module.exports = function (
   logger,
@@ -44,13 +47,8 @@ module.exports = function (
    *         - write
    *     summary: Create a device under a network
    *     description: >-
-   *       Creates a `BmsDevice` under an existing network. The network context is taken from the first
-   *       context the network belongs to.
-   *
-   *
-   *       The creation is **not awaited** : the route answers **200 with an empty body** as soon as the
-   *       write is started, and returns no ID for the new device. Read the network back with
-   *       `/api/v1/Network/{id}/device_list` to get it.
+   *       Creates a `BmsDevice` under an existing `BmsNetwork`, in the network context (type
+   *       `Network`) the network belongs to. Nothing else is created.
    *     tags:
    *       - IoTNetwork & Time Series
    *     requestBody:
@@ -74,46 +72,69 @@ module.exports = function (
    *                 description: Free-text type of the device (its node type is always `BmsDevice`).
    *     responses:
    *       200:
-   *         description: The creation was started. The body is empty.
+   *         description: The device was created.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 staticId:
+   *                   type: string
+   *                 name:
+   *                   type: string
+   *                 type:
+   *                   type: string
    *       400:
-   *         description: The network could not be loaded, or the device could not be created.
+   *         description: >-
+   *           Invalid body, the node is not a `BmsNetwork`, the network is in no network context,
+   *           or the device could not be created.
    *       401:
    *         description: The profile is not allowed to write on this network.
    */
-
-
-
-  app.post("/api/v1/device/create", async (req, res, next) => {
-
+  app.post('/api/v1/device/create', async (req, res) => {
     try {
+      const body = req.body ?? {};
+      const networkDynamicId = Number(body.networkDynamicId);
+      if (!Number.isInteger(networkDynamicId)) {
+        return res.status(400).send('networkDynamicId must be an integer');
+      }
+      if (typeof body.name !== 'string' || body.name.trim() === '') {
+        return res.status(400).send('name is required');
+      }
+
       const profileId = getProfileId(req);
-      const network = await spinalAPIMiddleware.load(parseInt(req.body.networkDynamicId), profileId)
-      //@ts-ignore
-      SpinalGraphService._addNode(network);
-      const contextId = await network.getContextIds();
-      const contextNetwork = SpinalGraphService.getRealNode(contextId[0])
-      const obj = {
-        name: req.body.name,
-        type: req.body.type,
-        children: [],
-        nodeTypeName: 'BmsDevice'
-      }
-      const configService: ConfigService = {
-        contextName: contextNetwork.getName().get(),
-        contextType: "Network",
-        networkName: network.getName().get(),
-        networkType: "NetworkVirtual"
+      const network = await spinalAPIMiddleware.load<SpinalNode>(networkDynamicId, profileId);
+      if (network?.getType().get() !== SpinalBmsNetwork.nodeTypeName) {
+        return res.status(400).send(`the node is not a ${SpinalBmsNetwork.nodeTypeName}`);
       }
 
-      const graph = await spinalAPIMiddleware.getProfileGraph(profileId)
-      getInstance().init(graph, configService, true)
-      //@ts-ignore
-      getInstance().createNewBmsDevice(network.getId().get(), obj);
+      const networkContext = await findNetworkContextOfNode(
+        spinalAPIMiddleware,
+        profileId,
+        network
+      );
+      if (!networkContext) {
+        return res.status(400).send('the network does not belong to any network context');
+      }
+      const networkService = createNetworkServiceForContext(networkContext, network);
+
+      const device: Partial<InputDataDevice> = {
+        name: body.name,
+        type: body.type ?? '',
+        nodeTypeName: SpinalBmsDevice.nodeTypeName,
+      };
+      const info = await networkService.createNewBmsDevice(
+        network.getId().get(),
+        device as InputDataDevice
+      );
+      return res.json({
+        staticId: info.id.get(),
+        name: info.name.get(),
+        type: info.type.get(),
+      });
     } catch (error) {
-      if (error.code && error.message) return res.status(error.code).send(error.message);
-      res.status(400).send();
+      if (error?.code && error?.message) return res.status(error.code).send(error.message);
+      return res.status(400).send(error?.message);
     }
-    res.json();
-  })
-
-}
+  });
+};

@@ -22,13 +22,14 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-// import spinalAPIMiddleware from '../../../spinalAPIMiddleware';
 import * as express from 'express';
-import { NetworkService, ConfigService } from 'spinal-model-bmsnetwork'
-import getInstance from "../networkService";
+import { Model } from 'spinal-core-connectorjs';
+import { SpinalContext } from 'spinal-model-graph';
 import { getProfileId } from '../../../utilities/requestUtilities';
-import { SpinalGraphService } from 'spinal-env-viewer-graph-service';
 import { ISpinalAPIMiddleware } from '../../../interfaces';
+import { findOrCreateBmsNetwork, NETWORK_CONTEXT_TYPE } from '../networkService';
+
+const NETWORK_TYPE = 'NetworkVirtual';
 
 module.exports = function (logger, app: express.Express, spinalAPIMiddleware: ISpinalAPIMiddleware) {
   /**
@@ -44,9 +45,9 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
    *       context to the profile graph so the caller can see it right away.
    *
    *
-   *       Both names are taken as given : calling this twice with the same `contextName` reuses the
-   *       existing context rather than failing. Unlike the device and endpoint create routes, this one
-   *       waits for the write and returns the created nodes with their dynamic IDs.
+   *       Calling this twice with the same names reuses the existing `Network` context and network
+   *       rather than failing. A `contextName` already used by a context of another type (a workflow,
+   *       a group...) is refused with a 409, so no network is ever added to such a context.
    *     tags:
    *       - IoTNetwork & Time Series
    *     requestBody:
@@ -80,32 +81,48 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
    *                   type: object
    *                   description: The `info` of the network node, plus its `dynamicId`.
    *       400:
-   *         description: The context or the network could not be created.
+   *         description: Invalid body, or the context or the network could not be created.
    *       401:
    *         description: The profile is not allowed to write on the graph.
+   *       409:
+   *         description: A context of another type than `Network` already has this name.
    */
-
-
-
-  app.post("/api/v1/IoTNetworkContext/create", async (req, res, next) => {
-
+  app.post('/api/v1/IoTNetworkContext/create', async (req, res) => {
     try {
-      const configService: ConfigService = {
-        contextName: req.body.contextName,
-        contextType: "Network",
-        networkName: req.body.networkName,
-        networkType: "NetworkVirtual"
+      const { contextName, networkName } = req.body ?? {};
+      if (typeof contextName !== 'string' || contextName.trim() === '') {
+        return res.status(400).send('contextName is required');
+      }
+      if (typeof networkName !== 'string' || networkName.trim() === '') {
+        return res.status(400).send('networkName is required');
       }
 
+      // Look the context up by name AND type: NetworkService.init() took the first context
+      // with this name, whatever its type, and added the network to it.
       const graph = await spinalAPIMiddleware.getGraph();
+      const sameName = (await graph.getChildren('hasContext')).filter(
+        (ctx) => ctx.getName().get() === contextName
+      ) as SpinalContext[];
+      const otherType = sameName.find(
+        (ctx) => ctx.getType().get() !== NETWORK_CONTEXT_TYPE
+      );
+      if (otherType) {
+        return res
+          .status(409)
+          .send(`a context named "${contextName}" of type "${otherType.getType().get()}" already exists`);
+      }
+      let context = sameName[0];
+      if (!context) {
+        context = new SpinalContext(contextName, NETWORK_CONTEXT_TYPE, new Model());
+        await graph.addContext(context);
+      }
 
-      const { contextId, networkId } = await getInstance().init(graph, configService, true)
-      const context = SpinalGraphService.getRealNode(contextId);
-      const network = SpinalGraphService.getRealNode(networkId);
+      const { network } = await findOrCreateBmsNetwork(context, networkName, NETWORK_TYPE);
 
       const profileId = getProfileId(req);
       const userGraph = await spinalAPIMiddleware.getProfileGraph(profileId);
-      await userGraph.addContext(context);
+      const userContexts = await userGraph.getChildren('hasContext');
+      if (!userContexts.includes(context)) await userGraph.addContext(context);
 
       const result = {
         context: {
@@ -119,12 +136,10 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
         }
       }
 
-      res.status(200).json(result);
+      return res.status(200).json(result);
     } catch (error) {
-      if (error.code && error.message) return res.status(error.code).send(error.message);
-
-      res.status(400).send();
+      if (error?.code && error?.message) return res.status(error.code).send(error.message);
+      return res.status(400).send(error?.message);
     }
-  })
-
-}
+  });
+};
