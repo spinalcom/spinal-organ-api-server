@@ -468,5 +468,6 @@ module.exports = [
   "../src/routes/v2/openApiCompo/schemas/INodeItemInfo.ts",
   "../src/routes/v2/openApiCompo/schemas/INodeParentAttachment.ts",
   "../src/routes/v2/openApiCompo/schemas/IPatchNode.ts",
-  "../src/routes/v2/openApiCompo/schemas/props/INodeItemInfoPropVirtual.ts"
+  "../src/routes/v2/openApiCompo/schemas/props/INodeItemInfoPropVirtual.ts",
+  "../src/routes/analysis/analytics/replayAnalytic.ts"
 ]

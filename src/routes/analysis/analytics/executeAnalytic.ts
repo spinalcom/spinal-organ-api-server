@@ -19,7 +19,7 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
    *       - bearerAuth:
    *           - write
    *     summary: Execute a specific analytic by its ID
-   *     description: Runs the full analysis pipeline (worknode resolver → input workflow → execution workflow) for the given analytic and returns the per-work-node execution results — with, per work node, what ran inside each FOREACH / FILTER / IF (subWorkflows), unless "trace" is false.
+   *     description: Runs the full analysis pipeline (worknode resolver → input workflow → execution workflow) for the given analytic, for real — the blocks that write do write — and returns the per-work-node execution results, with, per work node, what ran inside each FOREACH / FILTER / IF (subWorkflows), unless "trace" is false. To run it without writing, see POST /dry-run; to run a config that is not created, POST /analysis/simulate.
    *     tags:
    *       - Analysis
    *     parameters:
@@ -107,7 +107,7 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
       SpinalGraphService._addNode(analysisNode);
 
       // What ran inside each FOREACH / FILTER / IF, unless asked not to — the builder's
-      // « Simuler » shows it on the blocks inside.
+      // « Exécuter » shows it on the blocks inside.
       const asked = req.body?.trace;
       const trace = asked === false
         ? false

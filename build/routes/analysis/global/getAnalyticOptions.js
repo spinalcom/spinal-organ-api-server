@@ -102,6 +102,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
                 concurrencyModes: spinal_model_analysis_1.CONCURRENCY_MODE_DEFINITIONS,
                 statuses: spinal_model_analysis_1.ANALYSIS_STATUS_DEFINITIONS,
                 errorPolicies: spinal_model_analysis_1.ERROR_POLICY_DEFINITIONS,
+                reports: spinal_model_analysis_1.REPORT_SETTING_DEFINITIONS,
             };
             return res.json({
                 data,
