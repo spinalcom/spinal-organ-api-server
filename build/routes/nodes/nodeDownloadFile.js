@@ -24,6 +24,7 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 const requestUtilities_1 = require("../../utilities/requestUtilities");
+const hubFileRequest_1 = require("../../utilities/hubFileRequest");
 const mime = require('mime-types');
 module.exports = function (logger, app, spinalAPIMiddleware) {
     /**
@@ -87,7 +88,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
             const node = await spinalAPIMiddleware.load(parseInt(req.params.id, 10), profileId);
             const { http, hubUri } = getHost(spinalAPIMiddleware.config);
             const encoding = req.query.encoding || 'binary';
-            await down(node, http, hubUri, res, encoding);
+            await down(node, http, hubUri, res, encoding, spinalAPIMiddleware.conn);
         }
         catch (error) {
             console.log(error);
@@ -95,12 +96,13 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
         }
     });
 };
-function down(file, http, hubUri, res, encoding) {
+function down(file, http, hubUri, res, encoding, conn) {
     return new Promise((resolve, reject) => {
         file.load((argPath) => {
             // const p = `${__dirname}/${path.name.get()}`;
             // const f = fs.createWriteStream(p);
-            http.get(`${hubUri}/sceen/_?u=${argPath._server_id}`, function (response) {
+            const hubReq = (0, hubFileRequest_1.hubFileRequest)(argPath._server_id, `${hubUri}/sceen/_?u=${argPath._server_id}`, conn);
+            http.get(hubReq.url, { headers: hubReq.headers }, function (response) {
                 const type = mime.lookup(file?.name?.get()) || 'application/octet-stream';
                 if (encoding === 'base64') {
                     // Change response type for base64
