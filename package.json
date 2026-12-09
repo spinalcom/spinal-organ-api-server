@@ -33,7 +33,7 @@
     "swagger-jsdoc": "^6.3.0",
     "swagger-ui-express": "^5.0.1",
     "typescript": "^6.0.3",
-    "xlsx": "file:vendor/xlsx-0.20.3.tgz",
+    "xlsx": "https://raw.githubusercontent.com/spinalcom/spinal-organ-api-server/e9dc790697ef545e69971bf4000c3872711d0a68/vendor/xlsx-0.20.3.tgz",
     "zod": "^4.6.7"
   },
   "devDependencies": {
