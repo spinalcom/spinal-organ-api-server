@@ -55,7 +55,14 @@ function parseCount(value: string | undefined): number | null {
 }
 
 /**
- * Works out the startup role of this instance from the environment :
+ * Works out the startup role of this instance from the environment.
+ *
+ * STARTUP_ROLE, when set, decides alone : `fast` or `preload` (a `warm`
+ * instance that writes the snapshot). It is meant for deployments without PM2,
+ * such as Docker, where every container runs one process and all the replicas
+ * of a service share the same environment : one service per role.
+ *
+ * Otherwise, in a PM2 cluster :
  *
  * - NODE_APP_INSTANCE, the index PM2 gives every instance of a cluster ;
  * - PM2_INSTANCES, the number of instances (a number, or "max" : one per cpu) ;
@@ -72,6 +79,21 @@ function parseCount(value: string | undefined): number | null {
  * @return {*}  {IStartupRole}
  */
 export function getStartupRole(env: NodeJS.ProcessEnv = process.env): IStartupRole {
+  const explicit = env.STARTUP_ROLE?.trim().toLowerCase();
+  if (explicit) {
+    if (explicit === 'fast' || explicit === 'preload') {
+      return {
+        role: explicit === 'fast' ? 'fast' : 'warm',
+        snapshotWriter: explicit === 'preload',
+        instanceIndex: null,
+        instanceCount: 1,
+      };
+    }
+    console.warn(
+      `[startup role] invalid STARTUP_ROLE "${env.STARTUP_ROLE}", expected fast or preload, ignoring it`
+    );
+  }
+
   const index = Number(env.NODE_APP_INSTANCE);
   const instanceIndex =
     env.NODE_APP_INSTANCE !== undefined && Number.isInteger(index) && index >= 0

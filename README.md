@@ -138,6 +138,18 @@ FAST_START_INSTANCES=1       # OPTIONAL | default 1 | instances that listen righ
 
 After a `pm2 scale`, update `PM2_INSTANCES` in the .env too.
 
+Without PM2 (Docker for instance, one process per container, every replica
+with the same environment), set the role explicitly : it takes precedence over
+the PM2 index. Run one service with `STARTUP_ROLE=fast` and one with
+`STARTUP_ROLE=preload`, share the `snapshots/` folder between them (a volume),
+and only route traffic to the containers that listen (a healthcheck). Every
+`preload` container writes the snapshot after its script, the file is replaced
+atomically.
+
+```bash
+STARTUP_ROLE=fast            # OPTIONAL | fast or preload, overrides NODE_APP_INSTANCE / FAST_START_INSTANCES
+```
+
 ### Embedding the API server in another organ
 
 An organ that mounts these routes through `runServerRest()` (bos-config) gets

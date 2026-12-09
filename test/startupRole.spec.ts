@@ -73,4 +73,33 @@ describe('startup role', () => {
     const role = getStartupRole({ NODE_APP_INSTANCE: '0', PM2_INSTANCES: 'max' });
     expect(role.instanceCount).to.equal(cpus().length);
   });
+
+  it('lets STARTUP_ROLE=fast override the PM2 index', () => {
+    const role = getStartupRole({
+      STARTUP_ROLE: 'fast',
+      NODE_APP_INSTANCE: '2',
+      PM2_INSTANCES: '3',
+    });
+    expect(role.role).to.equal('fast');
+    expect(role.snapshotWriter).to.equal(false);
+  });
+
+  it('makes STARTUP_ROLE=preload a warm snapshot writer', () => {
+    const role = getStartupRole({
+      STARTUP_ROLE: 'Preload',
+      NODE_APP_INSTANCE: '0',
+      PM2_INSTANCES: '3',
+    });
+    expect(role.role).to.equal('warm');
+    expect(role.snapshotWriter).to.equal(true);
+  });
+
+  it('ignores an invalid STARTUP_ROLE', () => {
+    const role = getStartupRole({
+      STARTUP_ROLE: 'leader',
+      NODE_APP_INSTANCE: '0',
+      PM2_INSTANCES: '3',
+    });
+    expect(role.role).to.equal('fast');
+  });
 });

@@ -23,6 +23,7 @@
  */
 
 import { promises as fs } from 'fs';
+import { hostname } from 'os';
 import { dirname, isAbsolute, resolve } from 'path';
 import { FileSystem } from 'spinal-core-connectorjs';
 import { SpinalNode } from 'spinal-model-graph';
@@ -135,9 +136,9 @@ function forEachLoadedModel(callback: ModelCallback): void {
 export async function writeNodeSnapshot(): Promise<ISnapshotResult> {
   const startedAt = Date.now();
   const filePath = getSnapshotFilePath();
-  // one temporary file per process : the instances of a cluster share the
-  // snapshot file and may write it at the same time
-  const tmpPath = `${filePath}.${process.pid}.tmp`;
+  // one temporary file per process : the instances of a cluster, or the
+  // containers sharing a snapshot volume (all pid 1), may write it at once
+  const tmpPath = `${filePath}.${hostname()}-${process.pid}.tmp`;
 
   // Collect the ids in one synchronous walk : the FileSystem keeps loading
   // objects while we write the file.

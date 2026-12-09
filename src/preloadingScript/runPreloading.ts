@@ -87,9 +87,11 @@ export async function runPreloading(
   const workHours = formatWorkHours(preload);
   const startedDuringWorkHours = isWithinWorkHours(new Date(), preload);
   const instance =
-    startupRole.instanceIndex === null
-      ? ''
-      : `instance ${startupRole.instanceIndex}/${startupRole.instanceCount} (${startupRole.role}) : `;
+    startupRole.instanceIndex !== null
+      ? `instance ${startupRole.instanceIndex}/${startupRole.instanceCount} (${startupRole.role}) : `
+      : process.env.STARTUP_ROLE
+      ? `${startupRole.role} instance : `
+      : '';
 
   if (startupRole.role === 'fast') {
     const fastSnapshot = await findNodeSnapshot();
