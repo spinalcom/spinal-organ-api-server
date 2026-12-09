@@ -22,7 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-require("dotenv").config();
+require("dotenv").config({ quiet: true });
 
 const instances = process.env.PM2_INSTANCES || 1;
 
