@@ -1,175 +1,43 @@
-# =============================================================================
-# spinal-organ-api-server : environment template
-# =============================================================================
-# Copy this file to `.env` at the root of the project and fill it in.
-# The .env is loaded with `override: true` : its values win over the variables
-# already set in the shell / by PM2.
-#
-# Every variable is described as :
-#   what it does | accepted values | default when it is unset or empty
-# "REQUIRED" means the organ does not work correctly without it.
-#
-# When the API server is embedded in another organ (bos-config through
-# runServerRest), the connection and port variables come from that organ ; the
-# sections "Preloading", "API routes", "BIM" and "Monitoring agent API" still
-# apply and are read from that organ's .env.
+# Copy to .env. Format : VALUE # role | values | default
 
+# Hub
+SPINAL_USER_ID=XXX                    # REQUIRED | hub user id
+SPINAL_PASSWORD="XXXXXXXXXXX"         # REQUIRED | hub user password
+SPINALHUB_IP=127.0.0.1                # REQUIRED | hub ip or hostname
+SPINALHUB_PORT=XXXXX                  # REQUIRED | hub port
+SPINALHUB_PROTOCOL="http"             # http | https | default http
+SPINAL_DTWIN_PATH="/__users__/admin/XXXXXXXX" # REQUIRED | digital twin path in the hub
+# NODE_TLS_REJECT_UNAUTHORIZED=0      # 0 = accept self-signed hub certificates | default checked
 
-# -----------------------------------------------------------------------------
-# Connection to the spinalhub
-# -----------------------------------------------------------------------------
+# Server
+REQUESTS_PORT="XXXX"                  # REQUIRED | listening port
+LOG_BODY=0                            # 1 | true | yes = log request bodies | default off
+MULTIPLE_ROUTE_IDS_LIMIT=1000         # max ids per multiple route | default 1000
+MULTIPLE_TIMESERIES_IDS_LIMIT=1000    # max ids per multiple timeseries route | default 1000
+# WRITE_SWAGGER_START=true            # debug : write swagger-spec.json at start
 
-# REQUIRED | Id of the hub user the organ connects with | a hub user id
-SPINAL_USER_ID=XXX
-# REQUIRED | Password of that hub user | string
-SPINAL_PASSWORD="XXXXXXXXXXX"
-# REQUIRED | Host of the hub | ip address or hostname
-SPINALHUB_IP=127.0.0.1
-# REQUIRED | Port of the hub | port number
-SPINALHUB_PORT=XXXXX
-# Protocol of the hub | http or https | default http
-SPINALHUB_PROTOCOL="http"
+# Monitoring
+ORGAN_NAME="xxxxxxxxxx"               # organ name, e.g. ClientName-Api-Server (ports added automatically)
+ORGAN_TYPE="api-server"               # keep as is
+# DISABLE_MONITORING="true"           # 1 | true | yes = don't register on the monitoring platform | default registered
+ENABLE_MONITORING_API=""              # 1 | true = enable agent_monitoring routes | default off
+MONITORING_AGENT_CONFIG_PATH=""       # hub path | default /etc/Organs/Monitoring/DEFAULT_VM_MONITORING_CONFIG
 
-# REQUIRED | Path of the digital twin in the hub file system
-# | hub path, e.g. /__users__/admin/SmartBuilding
-SPINAL_DTWIN_PATH="/__users__/admin/XXXXXXXX"
+# Preloading and PM2
+PRELOAD_SCRIPT="1"                    # 1 = preload before listening (preload_config.js) | default off
+PM2_INSTANCES=1                       # number | max | default 1 (update after pm2 scale)
+FAST_START_INSTANCES=1                # instances that listen right away, without preloading | default 1
+# STARTUP_ROLE=fast                   # fast | preload, without PM2 (Docker), overrides the PM2 index | default unset
+SNAPSHOT_AFTER_PRELOAD=1              # 0 = don't write the node snapshot after preloading | default 1
+SNAPSHOT_FILE="snapshots/nodes.json"  # default snapshots/nodes.json
+WORK_HOURS_START="8"                  # HH or HH:MM, local time | default 8
+WORK_HOURS_END="19"                   # HH or HH:MM, exclusive | default 19
+PRELOAD_IDLE_DELAY=2000               # ms idle before loading a snapshot batch | default 2000
+PRELOAD_BATCH_SIZE=20                 # nodes per batch | default 20
+PRELOAD_BATCH_DELAY=50                # ms between batches | default 50
+# TZ="Europe/Paris"                   # time zone of the work hours | default machine's
 
-# Disable the TLS certificate check of node for outgoing https connections
-# (hub with a self-signed certificate for instance) | 0 disables the check,
-# unset keeps it | default unset (checked). Never set 0 on a hub reached
-# through the internet.
-# NODE_TLS_REJECT_UNAUTHORIZED=0
-
-
-# -----------------------------------------------------------------------------
-# HTTP server
-# -----------------------------------------------------------------------------
-
-# REQUIRED | Port the API server listens on | port number. Also part of the
-# PM2 process name (spinal-api-server-<REQUESTS_PORT>-<SPINALHUB_PORT>).
-REQUESTS_PORT="XXXX"
-
-# Log the body of the requests | 1, true or yes logs them, anything else
-# does not | default unset (not logged)
-LOG_BODY=0
-
-# Maximum number of ids accepted by the routes that take a list of ids
-# | positive integer | default 1000
-MULTIPLE_ROUTE_IDS_LIMIT=1000
-# Maximum number of ids accepted by the multiple timeseries routes
-# | positive integer | default 1000
-MULTIPLE_TIMESERIES_IDS_LIMIT=1000
-
-# Debug : write the generated swagger to swagger-spec.json at start | true
-# writes it, anything else does not | default unset
-# WRITE_SWAGGER_START=true
-
-# API_SERVER_VERSION is set by index.js from package.json : do not set it.
-
-
-# -----------------------------------------------------------------------------
-# Monitoring platform (organ registration)
-# -----------------------------------------------------------------------------
-
-# Name of the organ for the monitoring platform and in the logs. Make it
-# obvious which platform / client it belongs to, e.g. ClientName-Api-Server
-# (no need to add the ports, they are added automatically) | string
-ORGAN_NAME="xxxxxxxxxx"
-# Category of the organ for the monitoring platform | string, keep api-server
-ORGAN_TYPE="api-server"
-
-# Do not register the organ on the monitoring platform | 1, true or yes
-# disables it, anything else (false, 0...) keeps it | default unset : registered
-# DISABLE_MONITORING="true"
-
-
-# -----------------------------------------------------------------------------
-# Monitoring agent API (spinal-agent-monitoring)
-# -----------------------------------------------------------------------------
-
-# Enable the agent_monitoring API routes | 1 or true enables them, anything
-# else disables them | default disabled
-ENABLE_MONITORING_API=""
-# Hub path of the monitoring agent config file, read only when the routes
-# are enabled | hub path | default /etc/Organs/Monitoring/DEFAULT_VM_MONITORING_CONFIG
-MONITORING_AGENT_CONFIG_PATH=""
-
-
-# -----------------------------------------------------------------------------
-# Preloading, node snapshot and PM2 cluster
-# -----------------------------------------------------------------------------
-
-# Run the preloading before listening (fill preload_config.js). It picks its
-# strategy from the time of day : outside the work hours the preloading
-# script runs and is awaited, during them the node snapshot is loaded back in
-# the background when there is one (the script runs when there is none)
-# | 1 enables it, anything else disables it | default unset (disabled)
-PRELOAD_SCRIPT="1"
-
-# Number of PM2 instances (cluster mode), read by ecosystem.config.js and by
-# the startup roles below to know the size of the cluster | positive integer,
-# or max (one per cpu) | default 1. After a `pm2 scale`, update it here too.
-PM2_INSTANCES=1
-
-# With several instances and PRELOAD_SCRIPT=1 : how many instances listen
-# right away without running the preloading script (they load the node
-# snapshot in the background). The others preload then listen, and the first
-# of them writes the snapshot | integer >= 0 | default 1. A value that would
-# leave no instance to preload makes every instance preload.
-FAST_START_INSTANCES=1
-
-# Role of this process, for deployments without PM2 (Docker : one service per
-# role, all replicas share the same environment). Takes priority over the PM2
-# index (NODE_APP_INSTANCE) and FAST_START_INSTANCES | fast (listen right
-# away) or preload (preload, then listen, and write the snapshot) | default
-# unset : the role comes from the PM2 cluster. Any other value is ignored
-# with a warning. Share the snapshots/ folder between the services.
-# STARTUP_ROLE=fast
-
-# NODE_APP_INSTANCE is set by PM2 itself (index of the instance) : do not set it.
-
-# Write the node snapshot once the preloading script has run to its end
-# | 0 disables it, anything else enables it | default 1
-SNAPSHOT_AFTER_PRELOAD=1
-# File the node snapshot is written to and read back from | path, relative
-# to the working directory or absolute | default snapshots/nodes.json
-SNAPSHOT_FILE="snapshots/nodes.json"
-
-# Work hours, in the local time of the machine (see TZ). Outside them the
-# preloading script runs, inside them the snapshot is loaded back in the
-# background | HH or HH:MM | default 8 and 19. The end is exclusive, and a
-# window that ends before it starts wraps at midnight.
-WORK_HOURS_START="8"
-WORK_HOURS_END="19"
-
-# Time without any request before the snapshot loader loads a batch
-# | milliseconds, >= 0 (0 : no idle wait) | default 2000
-PRELOAD_IDLE_DELAY=2000
-# Nodes loaded per batch by the snapshot loader | positive number | default 20
-PRELOAD_BATCH_SIZE=20
-# Pause between two batches | milliseconds, >= 0 | default 50
-PRELOAD_BATCH_DELAY=50
-
-# Time zone of the process, which the work hours follow | IANA zone, e.g.
-# Europe/Paris | default the time zone of the machine
-# TZ="Europe/Paris"
-
-
-# -----------------------------------------------------------------------------
-# BIM / viewer files
-# -----------------------------------------------------------------------------
-
-# Serve the BIM/viewer files straight from the hub's viewerForgeFiles folder
-# instead of proxying them to the hub (faster, offloads the hub). A file
-# missing locally falls back to the proxy | path of the viewerForgeFiles
-# folder | default empty : always proxied (also when the folder does not exist)
-# BIM_FILE_LOCAL_PATH="../../nerve-center/memory/viewerForgeFiles"
-
-# Cache-Control max-age of the BIM/viewer files (local and proxied). A viewer
-# url never changes content, so a long cache is safe | seconds, 0 disables
-# the cache | default 0 (no cache). 31536000 = 1 year.
-BIM_FILE_CACHE_MAXAGE=31536000
-# Add the `immutable` directive to that cache, read only when
-# BIM_FILE_CACHE_MAXAGE > 0 | 1, true or yes enables it, anything else
-# disables it | default 1
-# BIM_FILE_CACHE_IMMUTABLE=1
+# BIM files
+# BIM_FILE_LOCAL_PATH="../../nerve-center/memory/viewerForgeFiles" # serve from disk, fallback to hub proxy | default proxy only
+BIM_FILE_CACHE_MAXAGE=31536000        # cache max-age in s, 0 = no cache | default 0
+# BIM_FILE_CACHE_IMMUTABLE=1          # 0 = drop `immutable` | default 1
