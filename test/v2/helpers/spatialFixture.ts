@@ -84,6 +84,7 @@ export async function createSpatialFixture() {
     },
     get conn(): spinal.FileSystem { throw new Error('No hub connection in unit tests'); },
     loadedPtr: new Map(),
+    checkMonitoringToken(_req, _res, next) { next(); },
     async getGraph() { return graph; },
     async getProfileGraph(profileId) {
       expect(profileId).to.equal('v2-test-profile');
