@@ -24,8 +24,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 const snapshotUtils_1 = require("./snapshotUtils");
-/** a snapshot walks the whole FileSystem, only run one at a time */
-let snapshotRunning = false;
 module.exports = function (logger, app, spinalAPIMiddleware) {
     /**
      * @swagger
@@ -69,12 +67,11 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
      *         description: Internal error
      */
     app.post('/api/v1/snapshot/nodes', async (req, res) => {
-        if (snapshotRunning) {
-            return res.status(409).send('A snapshot is already running');
-        }
-        snapshotRunning = true;
         try {
-            const result = await (0, snapshotUtils_1.writeNodeSnapshot)();
+            const result = await (0, snapshotUtils_1.takeNodeSnapshot)();
+            if (!result) {
+                return res.status(409).send('A snapshot is already running');
+            }
             console.log(`snapshot : ${result.nodeCount} nodes out of ${result.objectCount} objects written to ${result.file} in ${result.durationMs}ms`);
             return res.status(200).json(result);
         }
@@ -83,9 +80,6 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
             return res
                 .status(500)
                 .send(`Failed to write the node snapshot : ${error?.message ?? error}`);
-        }
-        finally {
-            snapshotRunning = false;
         }
     });
 };

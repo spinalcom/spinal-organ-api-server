@@ -27,23 +27,34 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.runPreloading = runPreloading;
+exports.snapshotAfterPreloading = snapshotAfterPreloading;
 const config_1 = __importDefault(require("../config"));
-const workHours_1 = require("../utilities/workHours");
 const preloadingScript_1 = require("./preloadingScript");
 const snapshotPreloader_1 = require("./snapshotPreloader");
+const snapshotUtils_1 = require("../routes/snapshot/snapshotUtils");
+const startupRole_1 = require("./startupRole");
 /**
- * Preloads the organ, picking the strategy that fits the moment it starts :
+ * Preloads the organ according to the startup role of this instance (see
+ * getStartupRole) :
  *
- * - during the work hours, with a node snapshot available, the snapshot is
- *   loaded back in the background, in the idle time between requests, and this
- *   resolves right away so the organ can start answering ;
- * - outside of the work hours, or without a usable snapshot, the preloading
- *   script runs and is awaited, as there is nothing better to load.
+ * - `single` (one instance, no PM2 cluster nor STARTUP_ROLE) : resolves right
+ *   away so that the organ listens at once ; in the background it loads the
+ *   node snapshot back during the idle time between requests, then runs the
+ *   preloading script, then writes a fresh snapshot ;
+ * - `fast` : resolves right away, and loads the snapshot in the background ;
+ * - `warm` : runs the preloading script and resolves once it is done, so that
+ *   the instance only listens with a warm cache ; the `snapshotWriter` one then
+ *   writes the snapshot.
+ *
+ * The snapshot written after the script (in the background, it never delays
+ * the start) is what the next start loads back. It is only written when the
+ * script ran to its end, and can be disabled with
+ * `preload.snapshotAfterScript: false`, or SNAPSHOT_AFTER_PRELOAD=0 for hosts
+ * whose config does not set it.
  *
  * Call it where the blocking preloading script used to be called, before the
- * server starts listening. Errors of the preloading script are caught and
- * logged : preloading is best effort and must never keep the organ from
- * starting.
+ * server starts listening. Errors are caught and logged : preloading is best
+ * effort and must never keep the organ from starting.
  *
  * @export
  * @param {ISpinalAPIMiddleware} spinalAPIMiddleware
@@ -51,31 +62,98 @@ const snapshotPreloader_1 = require("./snapshotPreloader");
  * check the rights of a profile on load (bos-config) must pass their admin
  * profile id here, the same one they pass to the preloading script
  * @param {IPreloadingScript} scriptOptions the preload_config of the host
+ * @param {IStartupRole} [startupRole] the role of this instance, worked out
+ * from the environment when omitted
  * @return {*}  {Promise<PreloadStrategy>}
  */
-async function runPreloading(spinalAPIMiddleware, profileId, scriptOptions) {
-    const preload = spinalAPIMiddleware.config?.preload ?? config_1.default.preload;
-    const workHours = (0, workHours_1.formatWorkHours)(preload);
-    const startedDuringWorkHours = (0, workHours_1.isWithinWorkHours)(new Date(), preload);
-    const snapshot = startedDuringWorkHours ? await (0, snapshotPreloader_1.findNodeSnapshot)() : null;
-    if (snapshot) {
-        console.log(`starting during the work hours (${workHours}), skipping the preloading script ; the ${snapshot.nodes.length} nodes of the snapshot will be loaded during idle time`);
-        // not awaited on purpose : it runs in the background, in the gaps between
-        // the requests the organ is answering
+async function runPreloading(spinalAPIMiddleware, profileId, scriptOptions, startupRole = (0, startupRole_1.getStartupRole)()) {
+    const instance = startupRole.instanceIndex !== null
+        ? `instance ${startupRole.instanceIndex}/${startupRole.instanceCount} (${startupRole.role}) : `
+        : `${startupRole.role} instance : `;
+    if (startupRole.role === 'warm') {
+        console.log(`${instance}running the preloading script before listening`);
+        if (await runScript(spinalAPIMiddleware, profileId, scriptOptions)) {
+            snapshotAfterScript(spinalAPIMiddleware, startupRole);
+        }
+        return 'script';
+    }
+    const snapshot = await (0, snapshotPreloader_1.findNodeSnapshot)();
+    if (startupRole.role === 'fast') {
+        if (!snapshot) {
+            console.log(`${instance}listening right away, no node snapshot to load, the other instances run the preloading script`);
+            return 'none';
+        }
+        console.log(`${instance}listening right away, the ${snapshot.nodes.length} nodes of the snapshot will be loaded during idle time`);
         (0, snapshotPreloader_1.runSnapshotPreloader)(spinalAPIMiddleware, profileId, snapshot).catch((err) => {
-            console.error(`Error running the snapshot preloader:`, err.message);
+            console.error(`Error running the snapshot preloader:`, err?.message ?? err);
         });
         return 'snapshot';
     }
-    console.log(startedDuringWorkHours
-        ? `starting during the work hours (${workHours}) but without a node snapshot, running the preloading script`
-        : `starting outside of the work hours (${workHours}), running the preloading script`);
+    console.log(snapshot
+        ? `${instance}listening right away ; the ${snapshot.nodes.length} nodes of the snapshot will be loaded during idle time, then the preloading script runs in the background`
+        : `${instance}listening right away, no node snapshot to load ; the preloading script runs in the background`);
+    // not awaited on purpose : the organ answers meanwhile
+    (async () => {
+        if (snapshot) {
+            try {
+                await (0, snapshotPreloader_1.runSnapshotPreloader)(spinalAPIMiddleware, profileId, snapshot);
+            }
+            catch (err) {
+                console.error(`Error running the snapshot preloader:`, err?.message ?? err);
+            }
+        }
+        if (await runScript(spinalAPIMiddleware, profileId, scriptOptions)) {
+            snapshotAfterScript(spinalAPIMiddleware, startupRole);
+        }
+    })();
+    return 'background';
+}
+/**
+ * Runs the preloading script, logging its error if it fails.
+ *
+ * @return {*}  {Promise<boolean>} true when it ran to its end
+ */
+async function runScript(spinalAPIMiddleware, profileId, scriptOptions) {
     try {
         await (0, preloadingScript_1.preloadingScript)(spinalAPIMiddleware, profileId, scriptOptions);
+        return true;
     }
     catch (err) {
-        console.error(`Error calling the preloading script:`, err.message);
+        // a script that stopped half way loaded only part of the nodes : keep the
+        // previous snapshot rather than replacing it with a partial one
+        console.error(`Error calling the preloading script:`, err?.message ?? err);
+        return false;
     }
-    return 'script';
+}
+/**
+ * Writes the node snapshot in the background after a successful preloading
+ * script, when this instance is the one that writes it and it is not disabled.
+ */
+function snapshotAfterScript(spinalAPIMiddleware, startupRole) {
+    const preload = spinalAPIMiddleware.config?.preload ?? config_1.default.preload;
+    // in a cluster only one instance writes it : the others would only write
+    // the same file again
+    const enabled = startupRole.snapshotWriter &&
+        (preload.snapshotAfterScript ?? process.env.SNAPSHOT_AFTER_PRELOAD !== '0');
+    if (!enabled)
+        return;
+    snapshotAfterPreloading().catch((err) => {
+        console.error(`Error writing the node snapshot:`, err?.message ?? err);
+    });
+}
+/**
+ * Writes the node snapshot right after the preloading script, logging the
+ * outcome. Resolves to null when a snapshot was already being written.
+ *
+ * @export
+ */
+async function snapshotAfterPreloading() {
+    const result = await (0, snapshotUtils_1.takeNodeSnapshot)();
+    if (!result) {
+        console.log('a node snapshot is already being written, skipping the one after the preloading script');
+        return null;
+    }
+    console.log(`snapshot after the preloading script : ${result.nodeCount} nodes out of ${result.objectCount} objects written to ${result.file} in ${result.durationMs}ms`);
+    return result;
 }
 //# sourceMappingURL=runPreloading.js.map

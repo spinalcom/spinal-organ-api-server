@@ -70,7 +70,7 @@ function Requests(logger) {
                 await (0, runPreloading_1.runPreloading)(spinalAPIMiddleware, "any", preload_config);
             }
             const server = api.listen(port, async () => {
-                if (!process.env.DISABLE_MONITORING) {
+                if (!["1", "true", "yes"].includes((process.env.DISABLE_MONITORING || "").trim().toLowerCase())) {
                     console.log("Monitoring service is enabled");
                     spinal_lib_organ_monitoring_1.default.init(spinalAPIMiddleware.conn, process.env.ORGAN_NAME, process.env.ORGAN_TYPE, process.env.SPINALHUB_IP, parseInt(process.env.REQUESTS_PORT));
                 }

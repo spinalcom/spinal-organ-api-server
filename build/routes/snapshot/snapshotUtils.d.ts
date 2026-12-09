@@ -63,6 +63,15 @@ export declare function getSnapshotFilePath(): string;
  */
 export declare function writeNodeSnapshot(): Promise<ISnapshotResult>;
 /**
+ * Writes the node snapshot unless one is already being written by this
+ * process, in which case it resolves to null. Shared by the route and the
+ * automatic snapshot taken after the preloading script.
+ *
+ * @export
+ * @return {*}  {(Promise<ISnapshotResult | null>)}
+ */
+export declare function takeNodeSnapshot(): Promise<ISnapshotResult | null>;
+/**
  * Reads the snapshot file back. Returns null when there is none, so that a
  * caller can simply skip its preloading.
  *

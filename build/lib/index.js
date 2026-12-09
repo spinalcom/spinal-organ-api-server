@@ -54,10 +54,10 @@ const requestActivity_1 = require("../preloadingScript/requestActivity");
 __exportStar(require("../routes/geographicContext/viewInfo_func"), exports);
 __exportStar(require("../preloadingScript/preloadingScript"), exports);
 __exportStar(require("../preloadingScript/runPreloading"), exports);
+__exportStar(require("../preloadingScript/startupRole"), exports);
 __exportStar(require("../preloadingScript/snapshotPreloader"), exports);
 __exportStar(require("../preloadingScript/requestActivity"), exports);
 __exportStar(require("../routes/snapshot/snapshotUtils"), exports);
-__exportStar(require("../utilities/workHours"), exports);
 const spinal_agent_monitoring_1 = require("spinal-agent-monitoring");
 function initApiServer(app, spinalAPIMiddleware, log_body = false) {
     // first in the chain : it measures the whole lifecycle of every request, and
