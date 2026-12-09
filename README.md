@@ -76,10 +76,10 @@ ENABLE_MONITORING_API="" # accept 1 | 0 | true | false, enable/disable monitorin
 MONITORING_AGENT_CONFIG_PATH="" # Path of monitoring agent config file
 ```
 
-you can disable monitoring if you add the `DISABLE_MONITORING` in the .env file
+you can disable monitoring by setting `DISABLE_MONITORING` to `1`, `true` or `yes` in the .env file (any other value, `false` included, keeps it enabled)
 
 ```bash
-DISABLE_MONITORING="true"                     # If not Commented will not enable monitoring
+DISABLE_MONITORING="true"                     # 1 | true | yes disable monitoring, any other value keeps it
 ````
 
 ## Preloading : work hours and the node snapshot

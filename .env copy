@@ -78,9 +78,8 @@ ORGAN_NAME="xxxxxxxxxx"
 # Category of the organ for the monitoring platform | string, keep api-server
 ORGAN_TYPE="api-server"
 
-# Do not register the organ on the monitoring platform | ANY non-empty value
-# disables it (even "false" or "0" : comment the line out to keep it)
-# | default unset : registered
+# Do not register the organ on the monitoring platform | 1, true or yes
+# disables it, anything else (false, 0...) keeps it | default unset : registered
 # DISABLE_MONITORING="true"
 
 
