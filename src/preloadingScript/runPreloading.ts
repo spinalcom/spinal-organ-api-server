@@ -28,16 +28,19 @@ import { formatWorkHours, isWithinWorkHours } from '../utilities/workHours';
 import { preloadingScript, type IPreloadingScript } from './preloadingScript';
 import { findNodeSnapshot, runSnapshotPreloader } from './snapshotPreloader';
 import { takeNodeSnapshot } from '../routes/snapshot/snapshotUtils';
+import { getStartupRole, type IStartupRole } from './startupRole';
 
 /**
  * Which strategy `runPreloading` picked.
  *
  * - `script` : the blocking preloading script ran, and is done
  * - `snapshot` : the node snapshot is being loaded in the background
+ * - `none` : a `fast` instance of a cluster without a snapshot to load, it
+ *   starts with nothing preloaded
  *
  * @export
  */
-export type PreloadStrategy = 'script' | 'snapshot';
+export type PreloadStrategy = 'script' | 'snapshot' | 'none';
 
 /**
  * Preloads the organ, picking the strategy that fits the moment it starts :
@@ -54,6 +57,11 @@ export type PreloadStrategy = 'script' | 'snapshot';
  * `preload.snapshotAfterScript: false`, or SNAPSHOT_AFTER_PRELOAD=0 for hosts
  * whose config does not set it.
  *
+ * In a PM2 cluster the instances split the work (see getStartupRole) : the
+ * `fast` ones never run the script, they listen right away and load the
+ * snapshot in the background when there is one, while the `warm` ones preload
+ * as above. Only one instance writes the snapshot after its script.
+ *
  * Call it where the blocking preloading script used to be called, before the
  * server starts listening. Errors of the preloading script are caught and
  * logged : preloading is best effort and must never keep the organ from
@@ -65,22 +73,48 @@ export type PreloadStrategy = 'script' | 'snapshot';
  * check the rights of a profile on load (bos-config) must pass their admin
  * profile id here, the same one they pass to the preloading script
  * @param {IPreloadingScript} scriptOptions the preload_config of the host
+ * @param {IStartupRole} [startupRole] the role of this instance, worked out
+ * from the environment when omitted
  * @return {*}  {Promise<PreloadStrategy>}
  */
 export async function runPreloading(
   spinalAPIMiddleware: ISpinalAPIMiddleware,
   profileId: string,
-  scriptOptions: IPreloadingScript
+  scriptOptions: IPreloadingScript,
+  startupRole: IStartupRole = getStartupRole()
 ): Promise<PreloadStrategy> {
   const preload = spinalAPIMiddleware.config?.preload ?? config.preload;
   const workHours = formatWorkHours(preload);
   const startedDuringWorkHours = isWithinWorkHours(new Date(), preload);
+  const instance =
+    startupRole.instanceIndex === null
+      ? ''
+      : `instance ${startupRole.instanceIndex}/${startupRole.instanceCount} (${startupRole.role}) : `;
+
+  if (startupRole.role === 'fast') {
+    const fastSnapshot = await findNodeSnapshot();
+    if (!fastSnapshot) {
+      console.log(
+        `${instance}listening right away, no node snapshot to load, the other instances run the preloading script`
+      );
+      return 'none';
+    }
+    console.log(
+      `${instance}listening right away, the ${fastSnapshot.nodes.length} nodes of the snapshot will be loaded during idle time`
+    );
+    runSnapshotPreloader(spinalAPIMiddleware, profileId, fastSnapshot).catch(
+      (err) => {
+        console.error(`Error running the snapshot preloader:`, err.message);
+      }
+    );
+    return 'snapshot';
+  }
 
   const snapshot = startedDuringWorkHours ? await findNodeSnapshot() : null;
 
   if (snapshot) {
     console.log(
-      `starting during the work hours (${workHours}), skipping the preloading script ; the ${snapshot.nodes.length} nodes of the snapshot will be loaded during idle time`
+      `${instance}starting during the work hours (${workHours}), skipping the preloading script ; the ${snapshot.nodes.length} nodes of the snapshot will be loaded during idle time`
     );
     // not awaited on purpose : it runs in the background, in the gaps between
     // the requests the organ is answering
@@ -93,9 +127,10 @@ export async function runPreloading(
   }
 
   console.log(
-    startedDuringWorkHours
+    instance +
+    (startedDuringWorkHours
       ? `starting during the work hours (${workHours}) but without a node snapshot, running the preloading script`
-      : `starting outside of the work hours (${workHours}), running the preloading script`
+      : `starting outside of the work hours (${workHours}), running the preloading script`)
   );
   try {
     await preloadingScript(spinalAPIMiddleware, profileId, scriptOptions);
@@ -106,8 +141,11 @@ export async function runPreloading(
     return 'script';
   }
 
+  // in a cluster only one instance writes it : the others would only write
+  // the same file again
   const snapshotAfterScript =
-    preload.snapshotAfterScript ?? process.env.SNAPSHOT_AFTER_PRELOAD !== '0';
+    startupRole.snapshotWriter &&
+    (preload.snapshotAfterScript ?? process.env.SNAPSHOT_AFTER_PRELOAD !== '0');
   if (snapshotAfterScript) {
     // not awaited on purpose : the organ can start answering meanwhile
     snapshotAfterPreloading().catch((err) => {

@@ -113,6 +113,31 @@ It can also be written on demand by `POST /api/v1/snapshot/nodes`, which walks
 while the organ is warm (typically at the end of a working day) and the next
 restart will know what is worth loading back.
 
+### Several instances (PM2 cluster)
+
+Every instance of a PM2 cluster has its own cache, and PM2 only sends requests
+to an instance once it listens. So the instances split the start between them,
+from the index PM2 gives each one (`NODE_APP_INSTANCE`) :
+
+-   the first `FAST_START_INSTANCES` instances (1 by default) never run the
+    preloading script : they listen right away, and load the node snapshot in
+    the background when there is one ;
+-   the others preload as described above, then listen ;
+-   the first of those others is the only one that writes the snapshot after
+    its preloading script.
+
+The organ answers as soon as the fast instance listens, and the warmed
+instances join it once their script is done. With a single instance, or a
+`FAST_START_INSTANCES` that would leave no instance to run the script, every
+instance preloads as before.
+
+```bash
+PM2_INSTANCES=3              # read to know the size of the cluster ("max" : one per cpu)
+FAST_START_INSTANCES=1       # OPTIONAL | default 1 | instances that listen right away
+```
+
+After a `pm2 scale`, update `PM2_INSTANCES` in the .env too.
+
 ### Embedding the API server in another organ
 
 An organ that mounts these routes through `runServerRest()` (bos-config) gets

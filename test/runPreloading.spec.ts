@@ -112,6 +112,19 @@ describe('snapshot after the preloading script', () => {
     expect(await waitForFile(process.env.SNAPSHOT_FILE!, 300)).to.equal(false);
   });
 
+  it('lets a fast instance listen right away without running the script', async () => {
+    const fast = { role: 'fast' as const, snapshotWriter: false, instanceIndex: 0, instanceCount: 2 };
+    // a null script would throw if it ran
+    expect(await runPreloading(middleware(), 'any', null as any, fast)).to.equal('none');
+    expect(await waitForFile(process.env.SNAPSHOT_FILE!, 300)).to.equal(false);
+  });
+
+  it('lets only the snapshot writer of a cluster write the snapshot', async () => {
+    const warm = { role: 'warm' as const, snapshotWriter: false, instanceIndex: 2, instanceCount: 3 };
+    expect(await runPreloading(middleware(), 'any', EMPTY_SCRIPT, warm)).to.equal('script');
+    expect(await waitForFile(process.env.SNAPSHOT_FILE!, 300)).to.equal(false);
+  });
+
   it('writes only one snapshot at a time', async () => {
     const [first, second] = await Promise.all([
       takeNodeSnapshot(),
