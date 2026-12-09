@@ -27,6 +27,7 @@ import type { ISpinalAPIMiddleware } from '../interfaces/ISpinalAPIMiddleware';
 import { formatWorkHours, isWithinWorkHours } from '../utilities/workHours';
 import { preloadingScript, type IPreloadingScript } from './preloadingScript';
 import { findNodeSnapshot, runSnapshotPreloader } from './snapshotPreloader';
+import { takeNodeSnapshot } from '../routes/snapshot/snapshotUtils';
 
 /**
  * Which strategy `runPreloading` picked.
@@ -46,6 +47,12 @@ export type PreloadStrategy = 'script' | 'snapshot';
  *   resolves right away so the organ can start answering ;
  * - outside of the work hours, or without a usable snapshot, the preloading
  *   script runs and is awaited, as there is nothing better to load.
+ *
+ * Once the preloading script is done, the nodes it loaded are written to the
+ * node snapshot (in the background, it does not delay the start), so that the
+ * next start during the work hours has a fresh snapshot to load. Disabled with
+ * `preload.snapshotAfterScript: false`, or SNAPSHOT_AFTER_PRELOAD=0 for hosts
+ * whose config does not set it.
  *
  * Call it where the blocking preloading script used to be called, before the
  * server starts listening. Errors of the preloading script are caught and
@@ -94,6 +101,36 @@ export async function runPreloading(
     await preloadingScript(spinalAPIMiddleware, profileId, scriptOptions);
   } catch (err) {
     console.error(`Error calling the preloading script:`, err.message);
+    // a script that stopped half way loaded only part of the nodes : keep the
+    // previous snapshot rather than replacing it with a partial one
+    return 'script';
+  }
+
+  const snapshotAfterScript =
+    preload.snapshotAfterScript ?? process.env.SNAPSHOT_AFTER_PRELOAD !== '0';
+  if (snapshotAfterScript) {
+    // not awaited on purpose : the organ can start answering meanwhile
+    snapshotAfterPreloading().catch((err) => {
+      console.error(`Error writing the node snapshot:`, err?.message ?? err);
+    });
   }
   return 'script';
+}
+
+/**
+ * Writes the node snapshot right after the preloading script, logging the
+ * outcome. Resolves to null when a snapshot was already being written.
+ *
+ * @export
+ */
+export async function snapshotAfterPreloading() {
+  const result = await takeNodeSnapshot();
+  if (!result) {
+    console.log('a node snapshot is already being written, skipping the one after the preloading script');
+    return null;
+  }
+  console.log(
+    `snapshot after the preloading script : ${result.nodeCount} nodes out of ${result.objectCount} objects written to ${result.file} in ${result.durationMs}ms`
+  );
+  return result;
 }

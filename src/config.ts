@@ -80,6 +80,8 @@ const config = {
     batchSize: parseDuration(process.env.PRELOAD_BATCH_SIZE, 20) || 20,
     // milliseconds the snapshot loader waits between two batches
     batchDelay: parseDuration(process.env.PRELOAD_BATCH_DELAY, 50),
+    // write the node snapshot once the preloading script is done (0 to disable)
+    snapshotAfterScript: process.env.SNAPSHOT_AFTER_PRELOAD !== '0',
   },
 };
 export default config;

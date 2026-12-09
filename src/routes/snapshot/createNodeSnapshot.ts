@@ -24,10 +24,7 @@
 
 import type { Express } from 'express';
 import type { ISpinalAPIMiddleware } from '../../interfaces';
-import { writeNodeSnapshot } from './snapshotUtils';
-
-/** a snapshot walks the whole FileSystem, only run one at a time */
-let snapshotRunning = false;
+import { takeNodeSnapshot } from './snapshotUtils';
 
 module.exports = function (
   logger: any,
@@ -76,12 +73,11 @@ module.exports = function (
    *         description: Internal error
    */
   app.post('/api/v1/snapshot/nodes', async (req, res) => {
-    if (snapshotRunning) {
-      return res.status(409).send('A snapshot is already running');
-    }
-    snapshotRunning = true;
     try {
-      const result = await writeNodeSnapshot();
+      const result = await takeNodeSnapshot();
+      if (!result) {
+        return res.status(409).send('A snapshot is already running');
+      }
       console.log(
         `snapshot : ${result.nodeCount} nodes out of ${result.objectCount} objects written to ${result.file} in ${result.durationMs}ms`
       );
@@ -91,8 +87,6 @@ module.exports = function (
       return res
         .status(500)
         .send(`Failed to write the node snapshot : ${error?.message ?? error}`);
-    } finally {
-      snapshotRunning = false;
     }
   });
 };

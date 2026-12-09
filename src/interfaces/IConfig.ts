@@ -57,4 +57,9 @@ export interface IPreloadConfig {
     batchSize: number;
     /** ms the snapshot loader waits between two batches */
     batchDelay: number;
+    /**
+     * write the node snapshot once the preloading script is done, so that the
+     * next start during the work hours has a fresh one. Defaults to true.
+     */
+    snapshotAfterScript?: boolean;
 }
