@@ -27,7 +27,7 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
   };
 
   const loadAnalytic = async (req: express.Request): Promise<SpinalNode<any>> => {
-    const analysisNode: SpinalNode<any> = await spinalAPIMiddleware.load(parseInt(req.params.analyticId, 10), getProfileId(req));
+    const analysisNode: SpinalNode<any> = await spinalAPIMiddleware.load(parseInt(req.params.analyticId as string, 10), getProfileId(req));
     SpinalGraphService._addNode(analysisNode);
     return analysisNode;
   };

@@ -156,14 +156,15 @@ export function useLogger(
         JSON.stringify(req.body, null, 2)
         : '';
     });
+    // '/api' and not '/api/*' : a bare '*' is refused by the Express 5 router
     app.use(
-      '/api/*',
+      '/api',
       morgan(
         ':method :url :status :response-time ms - :res[content-length] :body-req'
       )
     );
   } else {
-    app.use('/api/*', morganMiddleware);
+    app.use('/api', morganMiddleware);
   }
 }
 
@@ -172,6 +173,9 @@ function APIServer(
   spinalAPIMiddleware: SpinalAPIMiddleware
 ): express.Express {
   const app = express();
+  // Express 5 parses the query string with the "simple" parser by default; keep
+  // the Express 4 one so ?a[b]=1 and ?a[]=1 reach the routes as they used to
+  app.set('query parser', 'extended');
   // first in the chain : it measures the whole lifecycle of every request, and
   // the snapshot preloader uses it to only work while the organ is idle
   app.use(requestActivity.middleware);
@@ -199,6 +203,12 @@ function APIServer(
       return bodyParserTicket(req, res, next);
     return bodyParserDefault(req, res, next);
   });
+  // body-parser 2 leaves req.body undefined when nothing was parsed (no body,
+  // another content type); routes were written for the {} of body-parser 1
+  app.use((req, res, next) => {
+    if (req.body === undefined) req.body = {};
+    next();
+  });
   app.use((error, req, res, next) => {
     if (error?.type === 'entity.parse.failed') {
       return res
@@ -223,6 +233,15 @@ function APIServer(
   // useLogger(app, ["1", "true", "yes"].includes((process.env.LOG_BODY || "").toLowerCase()));
 
   routes(logger, app, spinalAPIMiddleware);
+
+  // Express 5 hands the rejections of async routes to the error handlers. One
+  // that comes after the route already answered (a route answering twice) would
+  // make the default handler destroy the socket, possibly cutting the answer
+  // still being sent: log it instead, as the unhandledRejection handler did.
+  app.use((error, req, res, next) => {
+    if (!res.headersSent) return next(error);
+    console.error(`[api-server] error after the answer to ${req.method} ${req.originalUrl}:`, error?.message ?? error);
+  });
 
   return app;
 }
