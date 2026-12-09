@@ -25,17 +25,19 @@
 import { cpus } from 'os';
 
 /**
- * What one instance of the organ does at start, when it runs in a PM2 cluster.
+ * What one instance of the organ does at start (see runPreloading).
  *
+ * - `single` : the only instance. Listens right away, then loads the node
+ *   snapshot and runs the preloading script in the background, and writes a
+ *   fresh snapshot once the script is done
  * - `fast` : listens right away, without running the preloading script ; it
  *   loads the node snapshot in the background when there is one
- * - `warm` : preloads as a single instance would (see runPreloading), then
- *   listens. One of them, the `snapshotWriter`, writes the node snapshot once
- *   its preloading script is done
+ * - `warm` : runs the preloading script, then listens. One of them, the
+ *   `snapshotWriter`, writes the node snapshot once its script is done
  *
  * @export
  */
-export type StartupRoleName = 'fast' | 'warm';
+export type StartupRoleName = 'single' | 'fast' | 'warm';
 
 export interface IStartupRole {
   role: StartupRoleName;
@@ -70,9 +72,9 @@ function parseCount(value: string | undefined): number | null {
  *
  * The instances whose index is below FAST_START_INSTANCES are `fast`, the
  * others are `warm`, and the first `warm` one writes the snapshot. A single
- * instance (or one started without PM2) is `warm` and writes the snapshot, which
- * is the behaviour of the organ before the roles existed. So is a cluster where
- * FAST_START_INSTANCES would leave no instance to run the preloading script.
+ * instance (or one started without PM2) is `single`. A cluster where
+ * FAST_START_INSTANCES would leave no instance to run the preloading script
+ * runs every instance as `single`, and only the first one writes the snapshot.
  *
  * @export
  * @param {NodeJS.ProcessEnv} [env=process.env]
@@ -102,7 +104,7 @@ export function getStartupRole(env: NodeJS.ProcessEnv = process.env): IStartupRo
   const instanceCount = instanceIndex === null ? 1 : parseCount(env.PM2_INSTANCES) ?? 1;
 
   const single: IStartupRole = {
-    role: 'warm',
+    role: 'single',
     snapshotWriter: true,
     instanceIndex,
     instanceCount,
@@ -121,9 +123,9 @@ export function getStartupRole(env: NodeJS.ProcessEnv = process.env): IStartupRo
   }
   if (fastCount >= instanceCount) {
     console.warn(
-      `[startup role] FAST_START_INSTANCES=${fastCount} leaves none of the ${instanceCount} instances to run the preloading script, every instance preloads`
+      `[startup role] FAST_START_INSTANCES=${fastCount} leaves none of the ${instanceCount} instances to run the preloading script, every instance listens right away and preloads in the background`
     );
-    return single;
+    return { ...single, snapshotWriter: instanceIndex === 0 };
   }
 
   return {

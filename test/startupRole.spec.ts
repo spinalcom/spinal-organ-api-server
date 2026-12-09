@@ -27,18 +27,18 @@ import { cpus } from 'os';
 import { getStartupRole } from '../src/preloadingScript/startupRole';
 
 describe('startup role', () => {
-  it('is a warm snapshot writer outside of a PM2 cluster', () => {
+  it('is a single snapshot writer outside of a PM2 cluster', () => {
     expect(getStartupRole({ PM2_INSTANCES: '4' })).to.deep.equal({
-      role: 'warm',
+      role: 'single',
       snapshotWriter: true,
       instanceIndex: null,
       instanceCount: 1,
     });
   });
 
-  it('is a warm snapshot writer for a single instance', () => {
+  it('is a single snapshot writer for a single instance', () => {
     const role = getStartupRole({ NODE_APP_INSTANCE: '0', PM2_INSTANCES: '1' });
-    expect(role.role).to.equal('warm');
+    expect(role.role).to.equal('single');
     expect(role.snapshotWriter).to.equal(true);
   });
 
@@ -60,13 +60,22 @@ describe('startup role', () => {
     expect(roles.map((r) => r.snapshotWriter)).to.deep.equal([false, false, true, false]);
   });
 
-  it('keeps every instance warm when no instance would preload', () => {
-    const role = getStartupRole({
-      NODE_APP_INSTANCE: '0',
-      PM2_INSTANCES: '2',
-      FAST_START_INSTANCES: '2',
-    });
-    expect(role.role).to.equal('warm');
+  it('runs every instance as single when no instance would preload', () => {
+    const env = { PM2_INSTANCES: '2', FAST_START_INSTANCES: '2' };
+    const roles = [0, 1].map((i) =>
+      getStartupRole({ ...env, NODE_APP_INSTANCE: String(i) })
+    );
+    expect(roles.map((r) => r.role)).to.deep.equal(['single', 'single']);
+    expect(roles.map((r) => r.snapshotWriter)).to.deep.equal([true, false]);
+  });
+
+  it('makes every instance warm with FAST_START_INSTANCES=0', () => {
+    const env = { PM2_INSTANCES: '2', FAST_START_INSTANCES: '0' };
+    const roles = [0, 1].map((i) =>
+      getStartupRole({ ...env, NODE_APP_INSTANCE: String(i) })
+    );
+    expect(roles.map((r) => r.role)).to.deep.equal(['warm', 'warm']);
+    expect(roles.map((r) => r.snapshotWriter)).to.deep.equal([true, false]);
   });
 
   it('counts one instance per cpu for PM2_INSTANCES=max', () => {

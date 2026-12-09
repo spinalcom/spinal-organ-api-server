@@ -42,16 +42,14 @@ const EMPTY_SCRIPT = {
   timeSeries: [],
 };
 
-/** a work hours window that never contains now, so the script always runs */
-function middleware(snapshotAfterScript?: boolean): any {
-  const now = new Date();
-  const minute = now.getHours() * 60 + now.getMinutes();
-  const start = (minute + 120) % 1440;
+const WARM = { role: 'warm' as const, snapshotWriter: true, instanceIndex: 1, instanceCount: 2 };
+const SINGLE = { role: 'single' as const, snapshotWriter: true, instanceIndex: null, instanceCount: 1 };
+
+function middleware(snapshotAfterScript?: boolean, load?: (id: number) => Promise<void>): any {
   return {
+    load,
     config: {
       preload: {
-        workHoursStart: start,
-        workHoursEnd: (start + 1) % 1440,
         idleDelay: 0,
         batchSize: 20,
         batchDelay: 0,
@@ -94,8 +92,8 @@ describe('snapshot after the preloading script', () => {
     await fs.rmdir(dir);
   });
 
-  it('writes the snapshot once the script is done', async () => {
-    const strategy = await runPreloading(middleware(), 'any', EMPTY_SCRIPT);
+  it('writes the snapshot once the script of a warm instance is done', async () => {
+    const strategy = await runPreloading(middleware(), 'any', EMPTY_SCRIPT, WARM);
     expect(strategy).to.equal('script');
     expect(await waitForFile(process.env.SNAPSHOT_FILE!)).to.equal(true);
     const snapshot = await readNodeSnapshot();
@@ -103,12 +101,12 @@ describe('snapshot after the preloading script', () => {
   });
 
   it('does not write it when disabled', async () => {
-    await runPreloading(middleware(false), 'any', EMPTY_SCRIPT);
+    await runPreloading(middleware(false), 'any', EMPTY_SCRIPT, WARM);
     expect(await waitForFile(process.env.SNAPSHOT_FILE!, 300)).to.equal(false);
   });
 
   it('keeps the previous snapshot when the script failed', async () => {
-    await runPreloading(middleware(), 'any', null as any);
+    await runPreloading(middleware(), 'any', null as any, WARM);
     expect(await waitForFile(process.env.SNAPSHOT_FILE!, 300)).to.equal(false);
   });
 
@@ -122,6 +120,35 @@ describe('snapshot after the preloading script', () => {
   it('lets only the snapshot writer of a cluster write the snapshot', async () => {
     const warm = { role: 'warm' as const, snapshotWriter: false, instanceIndex: 2, instanceCount: 3 };
     expect(await runPreloading(middleware(), 'any', EMPTY_SCRIPT, warm)).to.equal('script');
+    expect(await waitForFile(process.env.SNAPSHOT_FILE!, 300)).to.equal(false);
+  });
+
+  it('lets a single instance listen right away, then preload and write the snapshot in the background', async () => {
+    expect(await runPreloading(middleware(), 'any', EMPTY_SCRIPT, SINGLE)).to.equal('background');
+    expect(await waitForFile(process.env.SNAPSHOT_FILE!)).to.equal(true);
+    expect((await readNodeSnapshot())!.nodes).to.include.members(ids);
+  });
+
+  it('lets a single instance load the previous snapshot before the script', async () => {
+    const previous = await takeNodeSnapshot();
+    expect(previous).to.not.equal(null);
+    // the nodes are gone from the cache : the snapshot loads them back
+    for (const id of ids) delete FileSystem._objects[id];
+    const loaded: number[] = [];
+    const load = async (id: number) => {
+      loaded.push(id);
+      FileSystem._objects[id] = new SpinalNode(`n${id}`, 'test');
+    };
+    expect(await runPreloading(middleware(false, load), 'any', EMPTY_SCRIPT, SINGLE)).to.equal('background');
+    const end = Date.now() + 2000;
+    while (loaded.length < ids.length && Date.now() < end) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    expect(loaded).to.have.members(ids);
+  });
+
+  it('keeps the previous snapshot when the script of a single instance failed', async () => {
+    expect(await runPreloading(middleware(), 'any', null as any, SINGLE)).to.equal('background');
     expect(await waitForFile(process.env.SNAPSHOT_FILE!, 300)).to.equal(false);
   });
 

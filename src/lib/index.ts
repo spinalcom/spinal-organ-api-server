@@ -43,7 +43,6 @@ export * from "../preloadingScript/startupRole";
 export * from "../preloadingScript/snapshotPreloader";
 export * from "../preloadingScript/requestActivity";
 export * from "../routes/snapshot/snapshotUtils";
-export * from "../utilities/workHours";
 import { registerMonitoringAgent } from "spinal-agent-monitoring";
 
 function initApiServer(app: Application, spinalAPIMiddleware: ISpinalAPIMiddleware, log_body = false) {

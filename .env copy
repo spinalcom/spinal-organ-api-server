@@ -24,18 +24,15 @@ ENABLE_MONITORING_API=""              # 1 | true = enable agent_monitoring route
 MONITORING_AGENT_CONFIG_PATH=""       # hub path | default /etc/Organs/Monitoring/DEFAULT_VM_MONITORING_CONFIG
 
 # Preloading and PM2
-PRELOAD_SCRIPT="1"                    # 1 = preload before listening (preload_config.js) | default off
+PRELOAD_SCRIPT="1"                    # 1 = preload (preload_config.js), how depends on the startup role | default off
 PM2_INSTANCES=1                       # number | max | default 1 (update after pm2 scale)
 FAST_START_INSTANCES=1                # instances that listen right away, without preloading | default 1
 # STARTUP_ROLE=fast                   # fast | preload, without PM2 (Docker), overrides the PM2 index | default unset
 SNAPSHOT_AFTER_PRELOAD=1              # 0 = don't write the node snapshot after preloading | default 1
 SNAPSHOT_FILE="snapshots/nodes.json"  # default snapshots/nodes.json
-WORK_HOURS_START="8"                  # HH or HH:MM, local time | default 8
-WORK_HOURS_END="19"                   # HH or HH:MM, exclusive | default 19
 PRELOAD_IDLE_DELAY=2000               # ms idle before loading a snapshot batch | default 2000
 PRELOAD_BATCH_SIZE=20                 # nodes per batch | default 20
 PRELOAD_BATCH_DELAY=50                # ms between batches | default 50
-# TZ="Europe/Paris"                   # time zone of the work hours | default machine's
 
 # BIM files
 # BIM_FILE_LOCAL_PATH="../../nerve-center/memory/viewerForgeFiles" # serve from disk, fallback to hub proxy | default proxy only
