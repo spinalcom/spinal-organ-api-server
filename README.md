@@ -43,7 +43,7 @@ spinalcom-utils i
 
 ### Requirements
 
-You must have a .env file at the root of the project with the following variables :
+You must have a .env file at the root of the project with the following variables (`.env copy` is a template that describes every variable, its accepted values and its default) :
 
 ````bash
 SPINAL_USER_ID=XXX
