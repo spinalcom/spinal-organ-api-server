@@ -32,7 +32,7 @@
     "socket.io": "^4.8.4",
     "swagger-jsdoc": "^4.3.2",
     "swagger-ui-express": "^5.0.1",
-    "typescript": "^5.9.3",
+    "typescript": "^6.0.3",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^4.6.7"
   },
@@ -42,7 +42,7 @@
     "@types/express": "^5.0.6",
     "@types/mocha": "^8.2.3",
     "@types/morgan": "^1.9.10",
-    "@types/node": "^10.17.60",
+    "@types/node": "^24.19.4",
     "@types/supertest": "^2.0.16",
     "chai": "^4.5.0",
     "mocha": "^9.2.2",
@@ -71,5 +71,8 @@
     "spinal-model-user-service": "spinal-model-user-service",
     "spinal-model-analysis": "spinal-model-analysis",
     "spinal-agent-monitoring": "spinal-agent-monitoring"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

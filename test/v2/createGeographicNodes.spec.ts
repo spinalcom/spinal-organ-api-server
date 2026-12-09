@@ -38,7 +38,8 @@ describe('v2 geographic node POST routes', () => {
           response.body.data.dynamicId, fixture.profileId);
         expect(created.info.alias).to.equal(created.info.later);
         created.info.code.set('002');
-        const { getNodeData } = await import('../../src/utilities/v2/node/getNodeData');
+        const { getNodeData }: typeof import('../../src/utilities/v2/node/getNodeData') =
+          require('../../src/utilities/v2/node/getNodeData');
         expect((await getNodeData(created, true, true)).attributes!.Technical.Code).to.equal('002');
       });
 
