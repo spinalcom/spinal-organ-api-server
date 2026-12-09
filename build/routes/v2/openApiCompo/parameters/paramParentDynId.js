@@ -1,3 +1,4 @@
+"use strict";
 /*
  * Copyright 2026 SpinalCom - www.spinalcom.com
  *
@@ -21,6 +22,7 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+Object.defineProperty(exports, "__esModule", { value: true });
 /**
  *  @swagger
  * components:
