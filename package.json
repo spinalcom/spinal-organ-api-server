@@ -27,6 +27,7 @@
     "flatted": "^3.0.2",
     "get-file-object-from-local-path": "^1.0.2",
     "install": "^0.13.0",
+    "jszip": "^3.10.2",
     "lodash": "^4.17.21",
     "lodash.debounce": "^4.0.8",
     "mime-types": "^2.1.35",
