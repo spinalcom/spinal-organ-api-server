@@ -38,3 +38,4 @@ PRELOAD_BATCH_DELAY=50                # ms between batches | default 50
 # BIM_FILE_LOCAL_PATH="../../nerve-center/memory/viewerForgeFiles" # serve from disk, fallback to hub proxy | default proxy only
 BIM_FILE_CACHE_MAXAGE=31536000        # cache max-age in s, 0 = no cache | default 0
 # BIM_FILE_CACHE_IMMUTABLE=1          # 0 = drop `immutable` | default 1
+# BIM_PROPERTY_DB_CACHE_SIZE=5        # models whose parsed properties stay in memory | default 5

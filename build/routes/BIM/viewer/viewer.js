@@ -22,55 +22,16 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
-    Object.defineProperty(o, "default", { enumerable: true, value: v });
-}) : function(o, v) {
-    o["default"] = v;
-});
-var __importStar = (this && this.__importStar) || (function () {
-    var ownKeys = function(o) {
-        ownKeys = Object.getOwnPropertyNames || function (o) {
-            var ar = [];
-            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
-            return ar;
-        };
-        return ownKeys(o);
-    };
-    return function (mod) {
-        if (mod && mod.__esModule) return mod;
-        var result = {};
-        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
-        __setModuleDefault(result, mod);
-        return result;
-    };
-})();
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = __importDefault(require("express"));
-const fs = __importStar(require("fs"));
 const proxy = require('express-http-proxy');
 const morgan = require("morgan");
-function createUrl(urlStr, port, protocol) {
-    urlStr = urlStr.startsWith(protocol) ? urlStr : `${protocol}://${urlStr}`;
-    urlStr = typeof port !== 'undefined' ? `${urlStr}:${port}` : urlStr;
-    const url = new URL(urlStr);
-    return url;
-}
+const bimFileSource_1 = require("../bimFileSource");
 module.exports = function (logger, app, spinalAPIMiddleware) {
-    const hubUrl = createUrl(spinalAPIMiddleware.config.spinalConnector.host, spinalAPIMiddleware.config.spinalConnector.port, spinalAPIMiddleware.config.spinalConnector.protocol);
+    const hubUrl = (0, bimFileSource_1.getHubUrl)(spinalAPIMiddleware.config);
     // Cache policy for the viewer/BIM files.
     // A folder id embeds the model path + an upload timestamp, so a given id is
     // immutable: re-publishing a model produces a new id (a new URL). That makes a
@@ -94,7 +55,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
         limit: '1tb', // 1 tb
         proxyReqPathResolver: function (req) {
             const url = req.url;
-            return `/html/viewerForgeFiles/${url.replace(/^\/+/, '')}`;
+            return `${bimFileSource_1.VIEWER_FILES_HUB_PREFIX}${url.replace(/^\/+/, '')}`;
         },
         // Apply the same cache policy to files fetched from the hub so proxied
         // responses get cached by the browser too (only on successful responses).
@@ -113,22 +74,17 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
     // being proxied to the http-server on every request.
     // The static handler uses `fallthrough: true`, so any file that is missing
     // locally transparently falls back to the hub proxy
-    const localPath = (process.env.BIM_FILE_LOCAL_PATH || '').trim();
+    const localPath = (0, bimFileSource_1.getLocalViewerFilesPath)(true);
     let localStatic = null;
     if (localPath) {
-        if (fs.existsSync(localPath) && fs.statSync(localPath).isDirectory()) {
-            localStatic = express_1.default.static(localPath, {
-                index: false,
-                redirect: false,
-                fallthrough: true, // missing file -> fall back to the hub proxy
-                maxAge: cacheMaxAgeSeconds * 1000, // express expects milliseconds
-                immutable: cacheImmutable,
-            });
-            console.log(`[BIM/file] Local file mode ENABLED, serving from disk: ${localPath}`);
-        }
-        else {
-            console.warn(`[BIM/file] BIM_FILE_LOCAL_PATH is set to "${localPath}" but it is not a valid directory. Falling back to the hub proxy.`);
-        }
+        localStatic = express_1.default.static(localPath, {
+            index: false,
+            redirect: false,
+            fallthrough: true, // missing file -> fall back to the hub proxy
+            maxAge: cacheMaxAgeSeconds * 1000, // express expects milliseconds
+            immutable: cacheImmutable,
+        });
+        console.log(`[BIM/file] Local file mode ENABLED, serving from disk: ${localPath}`);
     }
     /**
      * @swagger
