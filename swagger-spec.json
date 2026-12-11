@@ -3176,6 +3176,139 @@
             "default": false
           }
         }
+      },
+      "IBimObjectsProperties": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IBimFileProperties"
+            }
+          },
+          "serverIdsNotFound": {
+            "description": "The server IDs that are not a BIMObject this profile can read.",
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          }
+        },
+        "required": [
+          "results",
+          "serverIdsNotFound"
+        ]
+      },
+      "IBimFileProperties": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "$ref": "#/components/schemas/IModel"
+          },
+          "objects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IBimObjectProperties"
+            }
+          },
+          "notFound": {
+            "description": "The dbIds asked for this file that are not in its model.",
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "error": {
+            "description": "Why the model of this file could not be read, when it could not.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "objects",
+          "notFound"
+        ]
+      },
+      "IBimObjectProperties": {
+        "type": "object",
+        "properties": {
+          "serverId": {
+            "description": "The server ID it was asked by, when asked through serverIds.",
+            "type": "integer"
+          },
+          "dbid": {
+            "type": "integer"
+          },
+          "externalId": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "properties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ISvfProperty"
+            }
+          }
+        },
+        "required": [
+          "dbid",
+          "externalId",
+          "name",
+          "properties"
+        ]
+      },
+      "ISvfProperty": {
+        "type": "object",
+        "properties": {
+          "attributeName": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "displayCategory": {
+            "type": "string"
+          },
+          "displayValue": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "type": {
+            "description": "The attribute type : 0 unknown, 1 boolean, 2 integer, 3 double, 4 float, 10 blob, 11 dbKey, 20 string, 21 localizable string, 22 date time, 23 geo location, 24 position.",
+            "type": "integer"
+          },
+          "units": {
+            "type": "string",
+            "nullable": true
+          },
+          "precision": {
+            "type": "integer"
+          },
+          "hidden": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "attributeName",
+          "displayName",
+          "displayCategory",
+          "displayValue",
+          "type",
+          "units",
+          "precision",
+          "hidden"
+        ]
       }
     },
     "examples": {
@@ -31167,6 +31300,114 @@
           },
           "400": {
             "description": "The analytic could not be loaded"
+          }
+        }
+      }
+    },
+    "/api/v1/BIM/getBimObjectsProperties": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": [
+              "readOnly"
+            ]
+          }
+        ],
+        "summary": "Read the BIM properties of objects from their model file",
+        "description": "Returns the properties the model file holds for BIM objects - the ones the viewer shows in its properties panel - without loading the model in a viewer. They are read from the property database of the `.svf` of the current version of each BIM file.\n\nThe objects can be given two ways, together or not :\n\n * `serverIds` - dynamic IDs of `BIMObject` nodes; their BIM file and dbId are taken from the\n   node;\n\n * `bimObjects` - per BIM file, the dbIds as the viewer knows them. `bimFileId` accepts\n   either the dynamic ID or the static ID of the BIM file.\n\n\nThe answer holds one entry per BIM file. A dbId absent from the model is listed in that entry's `notFound`; a server ID that is not a readable `BIMObject` is listed in `serverIdsNotFound`; a BIM file that is unknown or whose model cannot be read has an `error` and all its dbIds in `notFound`.\n\nBy default the properties of the object's type (`__instanceof__`, as Revit families and types) are merged in, the object's own value winning, and the hidden and internal attributes are left out.\n\nThe parsed property databases are kept in memory, the last `BIM_PROPERTY_DB_CACHE_SIZE` (default 5) of them, so the first request on a model is the slow one.",
+        "tags": [
+          "BIM"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "serverIds": {
+                    "description": "Dynamic IDs of BIMObject nodes.",
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "bimObjects": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "bimFileId",
+                        "dbids"
+                      ],
+                      "properties": {
+                        "bimFileId": {
+                          "description": "Dynamic ID or static ID of the BIM file.",
+                          "oneOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "dbids": {
+                          "description": "The dbIds as the viewer knows them.",
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "inherit": {
+                    "description": "Merge in the properties of the object's type. Default true.",
+                    "type": "boolean"
+                  },
+                  "includeHidden": {
+                    "description": "Keep the hidden and internal (`__...__`) attributes. Default false.",
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "serverIds": [
+                  123456
+                ],
+                "bimObjects": [
+                  {
+                    "bimFileId": "SpinalNode-1d2e3f4a-0000-0000-0000-000000000000-18a1b2c3d4e",
+                    "dbids": [
+                      1203,
+                      1204
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The properties, per BIM file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IBimObjectsProperties"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid."
+          },
+          "401": {
+            "description": "No graph found for the profile."
+          },
+          "500": {
+            "description": "The properties could not be read."
           }
         }
       }

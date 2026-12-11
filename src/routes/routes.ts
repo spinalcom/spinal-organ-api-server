@@ -201,6 +201,7 @@ function routes(
   require('./BIM/bimFileContext')(logger, app, spinalAPIMiddleware);
   require('./BIM/viewer/viewer')(logger, app, spinalAPIMiddleware);
   require('./BIM/getBimObjectsInfo')(logger, app, spinalAPIMiddleware);
+  require('./BIM/getBimObjectsProperties')(logger, app, spinalAPIMiddleware);
 
   // tickets routes
   require('./tickets/workflows/createWorkflow')(

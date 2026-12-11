@@ -71,6 +71,11 @@ BIM_FILE_LOCAL_PATH="../../nerve-center/memory/viewerForgeFiles"   #OPTIONAL
 BIM_FILE_CACHE_MAXAGE=31536000    #OPTIONAL
 # BIM_FILE_CACHE_IMMUTABLE=1   # default on when a max-age is set; set to 0 to drop `immutable`
 
+# /api/v1/BIM/getBimObjectsProperties reads the property database of the models
+# (from disk with BIM_FILE_LOCAL_PATH, from the hub otherwise) and keeps the last
+# few parsed in memory: a large model can take a few hundred MB once parsed.
+# BIM_PROPERTY_DB_CACHE_SIZE=5   #OPTIONAL number of models kept, default 5
+
 #AGENT_MONITORING
 ENABLE_MONITORING_API="" # accept 1 | 0 | true | false, enable/disable monitoring api routes
 MONITORING_AGENT_CONFIG_PATH="" # Path of monitoring agent config file
