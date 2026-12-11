@@ -471,6 +471,7 @@ module.exports = [
   "../src/routes/v2/openApiCompo/schemas/props/INodeItemInfoPropVirtual.ts",
   "../src/routes/analysis/analytics/replayAnalytic.ts",
   "../src/routes/analysis/analytics/reportsAnalytic.ts",
+  "../src/routes/analysis/global/migrationCheck.ts",
   "../src/routes/BIM/bimFileSource.ts",
   "../src/routes/BIM/getBimObjectsProperties.ts",
   "../src/routes/BIM/svfPropertyDb.ts"
