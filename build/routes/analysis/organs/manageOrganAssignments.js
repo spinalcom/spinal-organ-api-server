@@ -16,7 +16,16 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
     const meta = { analysisModuleVersion: spinal_model_analysis_1.VERSION };
     const stateOf = (organName, model, exists) => {
         const s = (0, spinal_model_analysis_1.readAssignment)(model);
-        return { organName, exists, enabled: s.enabled, analytics: s.analytics, analyticsCount: s.analytics.length };
+        // The organ's sign of life (module 3.12.0): absent for an organ that never wrote one.
+        const heartbeat = (0, spinal_model_analysis_1.readOrganHeartbeat)(model);
+        return {
+            organName,
+            exists,
+            enabled: s.enabled,
+            analytics: s.analytics,
+            analyticsCount: s.analytics.length,
+            ...(heartbeat ? { heartbeat, alive: (0, spinal_model_analysis_1.isHeartbeatAlive)(heartbeat) } : {}),
+        };
     };
     const handleError = (res, error) => {
         if (error?.code && error?.message)
@@ -33,7 +42,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
      *     security:
      *       - bearerAuth: [readOnly]
      *     summary: List analysis organs and their assignment records
-     *     description: Lists every organ that has an assignment file in /etc/Organs/Analysis, with its enabled flag and assigned analytic ids.
+     *     description: Lists every organ that has an assignment file in /etc/Organs/Analysis, with its enabled flag and assigned analytic ids — and, for an organ that writes one (analysis module 3.12.0), its "heartbeat" { at, everyMs, startedAt, moduleVersion, handling } and whether it is "alive".
      *     tags: [Analysis]
      *     responses:
      *       200: { description: Success }

@@ -1278,6 +1278,7 @@ function routes(
     spinalAPIMiddleware
   );
   require('./analysis/global/migrationCheck')(logger, app, spinalAPIMiddleware);
+  require('./analysis/global/healthCheck')(logger, app, spinalAPIMiddleware);
 
   // command
   require('./command/roomListCommandEnable')(logger, app, spinalAPIMiddleware);

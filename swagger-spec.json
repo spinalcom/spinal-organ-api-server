@@ -23384,7 +23384,7 @@
           }
         ],
         "summary": "List analysis organs and their assignment records",
-        "description": "Lists every organ that has an assignment file in /etc/Organs/Analysis, with its enabled flag and assigned analytic ids.",
+        "description": "Lists every organ that has an assignment file in /etc/Organs/Analysis, with its enabled flag and assigned analytic ids — and, for an organ that writes one (analysis module 3.12.0), its \"heartbeat\" { at, everyMs, startedAt, moduleVersion, handling } and whether it is \"alive\".",
         "tags": [
           "Analysis"
         ],
@@ -31408,6 +31408,114 @@
           },
           "500": {
             "description": "The properties could not be read."
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/health": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "readOnly"
+            ]
+          }
+        ],
+        "summary": "The run health of the analytics — which ones fail, are late, or no longer produce anything",
+        "description": "For every analytic of the analysis contexts (or of one context): \"state\" is ok, inactive, or the code of its most serious problem — stuck (a run in progress that never ended), organ-down (the organs that run it stopped), unassigned (no organ is assigned it), failing (its last run is in error), late (a run was due and did not happen), no-trigger, no-work-node, stopped-writing (its runs wrote at each run and no longer do), partial, overlapping (its triggers fire faster than it runs), never-ran. \"problems\" lists them all with the figures behind each (times in epoch ms, durations in ms). \"stats\" are the analytic's run statistics (totals, last run, last success, last failure and its reason, last write, its last runs), \"durations\" their last / average / 95th percentile / max, \"schedule\" the time trigger it is expected by. \"organs\" (top level) are the analysis organs with their sign of life. The most serious first. Nothing is written.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "contextId",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "server_id of one analysis context (default all)"
+            }
+          },
+          {
+            "in": "query",
+            "name": "recent",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "how many of its last runs each analytic comes with (default 30, at most 60, 0 for none)"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ moduleVersion, checkedAt, now, organs, counts: { error, warning, info, ok, inactive }, analytics: [...] }"
+          },
+          "400": {
+            "description": "The graph or the context could not be loaded"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/health": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "readOnly"
+            ]
+          }
+        ],
+        "summary": "The run health of one analytic",
+        "description": "One entry of GET /analysis/health, with the analytic's last 60 runs. Nothing is written.",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "server_id of the analytic"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ analysisId, analysisName, contextName, active, state, severity, problems, triggers, schedule, stats?, durations?, runningSince?, organs?, lastReport? }"
+          },
+          "400": {
+            "description": "The analytic could not be loaded"
+          }
+        }
+      },
+      "delete": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Forget an analytic's run statistics",
+        "description": "Counting starts again at its next run. Its execution reports are kept (DELETE …/reports empties those).",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ reset: whether there were statistics }"
           }
         }
       }
