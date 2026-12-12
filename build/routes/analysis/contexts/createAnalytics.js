@@ -86,7 +86,8 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
                 spinal_env_viewer_graph_service_1.SpinalGraphService._addNode(anchorNode);
                 config.anchorNodeId = anchorNode.getId().get();
             }
-            const errors = spinal_model_analysis_1.spinalAnalysisFactoryService.validateConfig(config);
+            // With its MACRO blocks checked against the macros of this BOS.
+            const errors = await spinal_model_analysis_1.spinalAnalysisFactoryService.validateConfigIn(config, graph);
             if (errors.length > 0) {
                 return res.status(400).json({ errors });
             }
