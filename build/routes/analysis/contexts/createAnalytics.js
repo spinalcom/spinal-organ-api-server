@@ -4,6 +4,7 @@ const requestUtilities_1 = require("../../../utilities/requestUtilities");
 const spinal_model_analysis_1 = require("spinal-model-analysis");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const awaitSync_1 = require("../../../utilities/awaitSync");
+const versionNote_1 = require("../analytics/versionNote");
 module.exports = function (logger, app, spinalAPIMiddleware) {
     /**
      * @swagger
@@ -74,7 +75,8 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
         try {
             const profileId = (0, requestUtilities_1.getProfileId)(req);
             const contextId = req.params.contextId;
-            const body = req.body;
+            // "versionComment" / "versionAuthor" describe the first version this save makes: not part of the config.
+            const { config: body, version } = (0, versionNote_1.takeVersionNote)(req.body);
             const contextNode = await spinalAPIMiddleware.load(parseInt(contextId, 10), profileId);
             const graph = await spinalAPIMiddleware.getProfileGraph(profileId);
             const config = {
@@ -90,7 +92,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
             if (errors.length > 0) {
                 return res.status(400).json({ errors });
             }
-            const analysisNode = await spinal_model_analysis_1.spinalAnalysisFactoryService.createFromJSON(config, graph);
+            const analysisNode = await spinal_model_analysis_1.spinalAnalysisFactoryService.createFromJSON(config, graph, { version });
             await (0, awaitSync_1.awaitSync)(analysisNode);
             return res.json({
                 data: {

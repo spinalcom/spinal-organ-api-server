@@ -1250,6 +1250,11 @@ function routes(
     app,
     spinalAPIMiddleware
   );
+  require('./analysis/analytics/versionsAnalytic')(
+    logger,
+    app,
+    spinalAPIMiddleware
+  );
   require('./analysis/analytics/simulateAnalytic')(
     logger,
     app,
