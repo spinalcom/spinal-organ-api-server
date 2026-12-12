@@ -22258,6 +22258,14 @@
                     "items": {
                       "type": "object"
                     }
+                  },
+                  "versionComment": {
+                    "type": "string",
+                    "description": "A comment kept with the version this save makes (see GET …/versions); not part of the analytic"
+                  },
+                  "versionAuthor": {
+                    "type": "string",
+                    "description": "Who saves, kept with the version; not part of the analytic"
                   }
                 }
               }
@@ -31516,6 +31524,289 @@
         "responses": {
           "200": {
             "description": "{ reset: whether there were statistics }"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/versions": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "The versions an analytic keeps",
+        "description": "Their summaries, newest first — number, when and how it was saved (create, update, restore, or baseline — what was there before the first tracked save), by whom and with which comment when the client said, how much changed from the version before (counts), whether a canvas layout is attached. \"current\" marks the version the analytic is at. Loads no definition.",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "server_id of the analytic"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ analysisId, revision, max, versions }"
+          },
+          "400": {
+            "description": "The analytic could not be loaded"
+          }
+        }
+      },
+      "delete": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Empty an analytic's version history",
+        "description": "The analytic itself is not changed. Its next save starts a new history (with what is there as its baseline).",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ cleared: number of versions removed }"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/versions/{versionId}/diff": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "What changed between two versions of an analytic",
+        "description": "From the version \"from\" to the version {versionId}. Each is a version id, \"latest\", or \"current\" (the analytic as it is stored now); \"from\" also takes \"previous\" (the version saved just before {versionId}), its default. Gives \"settings\" (name, description, anchor, error policy, concurrency, reports… with before and after), \"triggers\" (added, removed, changed) and \"blocks\" (added, removed, changed, renamed — with the workflow and the containers each block is in, and for a changed one the fields that differ), their \"counts\", and \"identical\". A block renamed is one change, and does not make the blocks that read it show as changed. Nothing is written.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "versionId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ from, to, identical, counts, settings, triggers, blocks }"
+          },
+          "404": {
+            "description": "The analytic keeps no such version (any more), or it has no version before it"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/versions/{versionId}/restore": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Put an analytic back as one of its versions defined it",
+        "description": "The analytic is updated with that version's definition, as PUT …/analytics/{analyticId} would — its status (Active / Inactive) stays as it is now, its execution reports and its versions are kept. The restore is itself a new version (origin \"restore\"), so it can be undone. Refused (400, with the errors) when today's checks no longer accept that definition, or when its anchor node no longer exists: the analytic is then left untouched.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "versionId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "comment": {
+                    "type": "string"
+                  },
+                  "author": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ details (the analytic as GET gives it), version (the new version's summary), restored (the summary of the version put back) }"
+          },
+          "400": {
+            "description": "The version cannot be restored (why)"
+          },
+          "404": {
+            "description": "The analytic keeps no such version (any more)"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/versions/{versionId}": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "A version of an analytic in full",
+        "description": "Its summary, its \"config\" (the definition, as GET …/analytics/{analyticId} gives one, without its status) and the \"layout\" a client attached to it, if any. {versionId} may be \"latest\".",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "versionId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The version"
+          },
+          "404": {
+            "description": "The analytic keeps no such version (any more)"
+          }
+        }
+      },
+      "put": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Annotate a version — a comment, the canvas layout that goes with it",
+        "description": "Sets what the body gives on that version, in place. \"layout\" is the client's own text (the builder sends its canvas layout after a save, so a restore brings the blocks' places and the notes back); the module only stores it. {versionId} may be \"latest\".",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "versionId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "comment": {
+                    "type": "string"
+                  },
+                  "author": {
+                    "type": "string"
+                  },
+                  "layout": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The version's summary"
+          },
+          "400": {
+            "description": "Nothing to set, or a layout too big"
+          },
+          "404": {
+            "description": "The analytic keeps no such version (any more)"
           }
         }
       }

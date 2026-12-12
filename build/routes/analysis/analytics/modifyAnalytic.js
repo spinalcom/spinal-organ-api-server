@@ -4,6 +4,7 @@ const requestUtilities_1 = require("../../../utilities/requestUtilities");
 const spinal_model_analysis_1 = require("spinal-model-analysis");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const awaitSync_1 = require("../../../utilities/awaitSync");
+const versionNote_1 = require("./versionNote");
 module.exports = function (logger, app, spinalAPIMiddleware) {
     /**
      * @swagger
@@ -63,6 +64,12 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
      *                 type: array
      *                 items:
      *                   type: object
+     *               versionComment:
+     *                 type: string
+     *                 description: A comment kept with the version this save makes (see GET …/versions); not part of the analytic
+     *               versionAuthor:
+     *                 type: string
+     *                 description: Who saves, kept with the version; not part of the analytic
      *     responses:
      *       200:
      *         description: Analytic successfully updated (returns the updated details)
@@ -86,7 +93,8 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
         try {
             const profileId = (0, requestUtilities_1.getProfileId)(req);
             const analyticId = req.params.analyticId;
-            const body = req.body;
+            // "versionComment" / "versionAuthor" describe the version this save makes: not part of the config.
+            const { config: body, version } = (0, versionNote_1.takeVersionNote)(req.body);
             const analyticNode = await spinalAPIMiddleware.load(parseInt(analyticId, 10), profileId);
             spinal_env_viewer_graph_service_1.SpinalGraphService._addNode(analyticNode);
             // The analytic stays in its existing context — resolve it to satisfy validation.
@@ -108,7 +116,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
             if (errors.length > 0) {
                 return res.status(400).json({ errors });
             }
-            await spinal_model_analysis_1.spinalAnalysisFactoryService.updateFromJSON(analyticNode, config);
+            await spinal_model_analysis_1.spinalAnalysisFactoryService.updateFromJSON(analyticNode, config, { version });
             await (0, awaitSync_1.awaitSync)(analyticNode);
             const details = await spinal_model_analysis_1.spinalAnalyticNodeManagerService.getAnalyticDetails(analyticNode);
             return res.json({
