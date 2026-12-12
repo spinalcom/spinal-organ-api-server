@@ -104,7 +104,8 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
             else {
                 delete config.anchorNodeId;
             }
-            const errors = spinal_model_analysis_1.spinalAnalysisFactoryService.validateConfig(config);
+            // With its MACRO blocks checked against the macros of this BOS.
+            const errors = await spinal_model_analysis_1.spinalAnalysisFactoryService.validateConfigIn(config, analyticNode);
             if (errors.length > 0) {
                 return res.status(400).json({ errors });
             }

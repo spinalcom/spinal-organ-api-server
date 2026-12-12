@@ -94,7 +94,8 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
         config.anchorNodeId = anchorNode.getId().get();
       }
 
-      const errors = spinalAnalysisFactoryService.validateConfig(config);
+      // With its MACRO blocks checked against the macros of this BOS.
+      const errors = await spinalAnalysisFactoryService.validateConfigIn(config, graph as any);
       if (errors.length > 0) {
         return res.status(400).json({ errors });
       }

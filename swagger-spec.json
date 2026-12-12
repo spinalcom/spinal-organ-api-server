@@ -31411,6 +31411,418 @@
           }
         }
       }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/export": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "readOnly"
+            ]
+          }
+        ],
+        "summary": "Export an analytic as a bundle to import in another BOS",
+        "description": "The bundle — { format \"spinal-analysis-export\", version, moduleVersion, exportedAt, analysis, macros, targets } — holds the analytic's config (Inactive, without its id), the macros it calls and those they call, and its targets: its anchor (with the names along its path from a context), the nodes named by a server id in a parameter and the contexts named in parameters. A client that keeps something beside the config (the builder's canvas layout and notes) adds it as \"layout\" before saving the file.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "server_id of the analytic"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ data: the bundle }"
+          },
+          "400": {
+            "description": "The analytic could not be loaded"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/import/plan": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": [
+              "readOnly"
+            ]
+          }
+        ],
+        "summary": "Read an export bundle against this BOS, before importing it",
+        "description": "Nothing is created. \"problems\": what keeps the bundle from being imported (not a bundle, a block this module does not know, a config a save refuses). \"warnings\": what to know (another module version, a context this BOS does not have). \"macros\": for each macro of the bundle, missing / same / different here, and what an import does by default (create, reuse, or — different — import under another name). \"targets\": for each target, the nodes of this BOS that match it (\"candidates\", found by the same names and types from a context of the same name) and \"status\" — matched (one answer), ambiguous (several: choose) or missing (none: choose a node). \"contexts\": the contexts of this BOS.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "the bundle, as GET /analysis/analytics/{analyticId}/export gives it"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ data: { problems, warnings, analysisName, macros, targets, contexts } }"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/import": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Import an export bundle",
+        "description": "Creates the macros this BOS does not have, then the analytic — Inactive — in the analysis context given. \"targets\" says what each target of the bundle is here, by target key: the server id of a node for an anchor or a node, a context name for a context; a target left out takes the plan's match when there is exactly one. \"macros\" says what to do with a macro this BOS already has under that name with other blocks: \"rename\" (default) imports the bundle's under another name, \"reuse\" calls this BOS's, \"replace\" saves the bundle's over it — for every analytic that calls it. Refused (400, { errors }) when the plan has problems or a target has no node, unless \"allowUnresolved\".\n",
+        "tags": [
+          "Analysis"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "bundle"
+                ],
+                "properties": {
+                  "bundle": {
+                    "type": "object",
+                    "description": "the bundle, as GET /analysis/analytics/{analyticId}/export gives it"
+                  },
+                  "contextId": {
+                    "type": "string",
+                    "description": "server_id of the analysis context to import in (or contextName)"
+                  },
+                  "contextName": {
+                    "type": "string",
+                    "description": "name of the analysis context to import in, created when it does not exist"
+                  },
+                  "analysisName": {
+                    "type": "string",
+                    "description": "the name to give the analytic (default the bundle's)"
+                  },
+                  "targets": {
+                    "type": "object",
+                    "description": "target key → server id of the node (anchor, node) or context name (context)"
+                  },
+                  "macros": {
+                    "type": "object",
+                    "description": "macro name → reuse | replace | rename"
+                  },
+                  "allowUnresolved": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ data: { id, name, type, macros: [ { name, importedAs, action } ], targets: [ { key, resolvedTo } ], warnings } }"
+          },
+          "400": {
+            "description": "The import is refused ({ errors })"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/macros": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "readOnly"
+            ]
+          }
+        ],
+        "summary": "The macros of the BOS",
+        "description": "Every macro, as a block to call: its name and description, its inputs ({ name, type, description, required }) and parameters (as a block's: { name, type, description, required, default, options }), the type of its output, whether one of its blocks writes (\"writes\"), the macros it calls (\"uses\"), its server id, when it was last saved and how many blocks it holds. A MACRO block calls one by its name (\"macro\") and wires its inputs by name (\"macroInputs\").\n",
+        "tags": [
+          "Analysis"
+        ],
+        "responses": {
+          "200": {
+            "description": "{ data: [ { id, staticId, name, description, inputs, parameters, outputType, writes, uses, lastUpdate, blockCount } ] }"
+          },
+          "400": {
+            "description": "The graph could not be loaded"
+          }
+        }
+      },
+      "post": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Create a macro",
+        "description": "Creates a macro from its config { name, description, outputRef, blocks }. Its inputs are its top-level MACRO_INPUT blocks and its parameters its MACRO_PARAMETER blocks; \"outputRef\" names the block whose output is the macro's (optional when one block only is used by no other). Refused (400, { errors }) when a save refuses its blocks, when the name is taken, or when it would end up calling itself.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "blocks"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "outputRef": {
+                    "type": "string"
+                  },
+                  "blocks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ data: the macro, as GET /analysis/macros lists it }"
+          },
+          "400": {
+            "description": "The macro is refused ({ errors })"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/macros/validate": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": [
+              "readOnly"
+            ]
+          }
+        ],
+        "summary": "Check a macro that is not created",
+        "description": "What POST /analysis/macros would refuse for this config, without creating anything.",
+        "tags": [
+          "Analysis"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ data: { errors: [...] } } — an empty list when it would be created"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/macros/{macroId}": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "readOnly"
+            ]
+          }
+        ],
+        "summary": "A macro, with its blocks and who calls it",
+        "description": "The macro as GET /analysis/macros lists it, plus \"config\" — { name, description, outputRef, blocks }, what PUT takes — and \"usage\": the analyses and the macros whose blocks call it.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "macroId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "server id of the macro, or its name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ data: { ...macro, config, usage: { analyses: [...], macros: [...] } } }"
+          },
+          "404": {
+            "description": "No such macro"
+          }
+        }
+      },
+      "put": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Save a macro again",
+        "description": "Replaces the macro's blocks, description and name (the blocks that call it follow a new name). Every block that calls it runs the new blocks at its next run. Refused (400, { errors }) when a save refuses the config. The calls the change breaks do not refuse it: POST …/check lists them before.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "macroId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "server id of the macro, or its name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ data: the macro, as GET /analysis/macros lists it }"
+          },
+          "400": {
+            "description": "The macro is refused ({ errors })"
+          },
+          "404": {
+            "description": "No such macro"
+          }
+        }
+      },
+      "delete": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Delete a macro",
+        "description": "Refused (409, { message, usage }) while blocks call it, unless \"force=true\": the blocks that call it then fail at their next run, saying the macro no longer exists.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "macroId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "server id of the macro, or its name"
+            }
+          },
+          {
+            "in": "query",
+            "name": "force",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "true to delete a macro that is still called"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ data: { deleted: true } }"
+          },
+          "404": {
+            "description": "No such macro"
+          },
+          "409": {
+            "description": "The macro is called ({ message, usage })"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/macros/{macroId}/check": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": [
+              "readOnly"
+            ]
+          }
+        ],
+        "summary": "What saving this config over the macro would do",
+        "description": "Nothing is saved. \"errors\": what PUT would refuse. \"broken\": the analyses and macros that call the macro and that the change would break, each with what a save of it would then refuse (an input the macro now requires that the call does not wire, a link whose type no longer fits…). \"callers\": how many call it.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "macroId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "server id of the macro, or its name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ data: { errors, signature?, broken: [ { analysisId?, analysisName?, contextName?, macroName?, active?, problems } ], callers } }"
+          },
+          "404": {
+            "description": "No such macro"
+          }
+        }
+      }
     }
   }
 }
