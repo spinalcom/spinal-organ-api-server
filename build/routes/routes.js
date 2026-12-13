@@ -367,12 +367,14 @@ function routes(logger, app, spinalAPIMiddleware) {
     require('./analysis/analytics/executeAnalytic')(logger, app, spinalAPIMiddleware);
     require('./analysis/analytics/replayAnalytic')(logger, app, spinalAPIMiddleware);
     require('./analysis/analytics/reportsAnalytic')(logger, app, spinalAPIMiddleware);
+    require('./analysis/analytics/versionsAnalytic')(logger, app, spinalAPIMiddleware);
     require('./analysis/analytics/simulateAnalytic')(logger, app, spinalAPIMiddleware);
     require('./analysis/analytics/deleteAnalytic')(logger, app, spinalAPIMiddleware);
     require('./analysis/analytics/modifyAnalytic')(logger, app, spinalAPIMiddleware);
     require('./analysis/analytics/patchAnalytic')(logger, app, spinalAPIMiddleware);
     require('./analysis/organs/manageOrganAssignments')(logger, app, spinalAPIMiddleware);
     require('./analysis/global/migrationCheck')(logger, app, spinalAPIMiddleware);
+    require('./analysis/global/healthCheck')(logger, app, spinalAPIMiddleware);
     // command
     require('./command/roomListCommandEnable')(logger, app, spinalAPIMiddleware);
     require('./command/roomCommandLight')(logger, app, spinalAPIMiddleware);

@@ -474,5 +474,8 @@ module.exports = [
   "../src/routes/analysis/global/migrationCheck.ts",
   "../src/routes/BIM/bimFileSource.ts",
   "../src/routes/BIM/getBimObjectsProperties.ts",
-  "../src/routes/BIM/svfPropertyDb.ts"
+  "../src/routes/BIM/svfPropertyDb.ts",
+  "../src/routes/analysis/global/healthCheck.ts",
+  "../src/routes/analysis/analytics/versionNote.ts",
+  "../src/routes/analysis/analytics/versionsAnalytic.ts"
 ]

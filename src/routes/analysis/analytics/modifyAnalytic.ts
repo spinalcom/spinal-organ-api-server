@@ -5,6 +5,7 @@ import { spinalAnalysisFactoryService, spinalAnalyticNodeManagerService, VERSION
 import { SpinalGraphService } from 'spinal-env-viewer-graph-service';
 import { SpinalNode } from 'spinal-model-graph';
 import { awaitSync } from '../../../utilities/awaitSync';
+import { takeVersionNote } from './versionNote';
 
 module.exports = function (logger: any, app: express.Express, spinalAPIMiddleware: ISpinalAPIMiddleware) {
 
@@ -66,6 +67,12 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
    *                 type: array
    *                 items:
    *                   type: object
+   *               versionComment:
+   *                 type: string
+   *                 description: A comment kept with the version this save makes (see GET …/versions); not part of the analytic
+   *               versionAuthor:
+   *                 type: string
+   *                 description: Who saves, kept with the version; not part of the analytic
    *     responses:
    *       200:
    *         description: Analytic successfully updated (returns the updated details)
@@ -90,7 +97,8 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
     try {
       const profileId = getProfileId(req);
       const analyticId = req.params.analyticId;
-      const body = req.body as IAnalysisConfigJSON & { anchorNodeId?: string };
+      // "versionComment" / "versionAuthor" describe the version this save makes: not part of the config.
+      const { config: body, version } = takeVersionNote(req.body as IAnalysisConfigJSON & { anchorNodeId?: string });
 
       const analyticNode: SpinalNode<any> = await spinalAPIMiddleware.load(parseInt(analyticId, 10), profileId);
       SpinalGraphService._addNode(analyticNode);
@@ -117,7 +125,7 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
         return res.status(400).json({ errors });
       }
 
-      await spinalAnalysisFactoryService.updateFromJSON(analyticNode, config);
+      await spinalAnalysisFactoryService.updateFromJSON(analyticNode, config, { version });
       await awaitSync(analyticNode);
 
       const details = await spinalAnalyticNodeManagerService.getAnalyticDetails(analyticNode);
