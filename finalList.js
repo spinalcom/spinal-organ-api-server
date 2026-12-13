@@ -477,5 +477,7 @@ module.exports = [
   "../src/routes/BIM/svfPropertyDb.ts",
   "../src/routes/analysis/global/healthCheck.ts",
   "../src/routes/analysis/analytics/versionNote.ts",
-  "../src/routes/analysis/analytics/versionsAnalytic.ts"
+  "../src/routes/analysis/analytics/versionsAnalytic.ts",
+  "../src/routes/analysis/analytics/exportImportAnalytic.ts",
+  "../src/routes/analysis/macros/macros.ts"
 ]

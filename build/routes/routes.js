@@ -375,6 +375,8 @@ function routes(logger, app, spinalAPIMiddleware) {
     require('./analysis/organs/manageOrganAssignments')(logger, app, spinalAPIMiddleware);
     require('./analysis/global/migrationCheck')(logger, app, spinalAPIMiddleware);
     require('./analysis/global/healthCheck')(logger, app, spinalAPIMiddleware);
+    require('./analysis/macros/macros')(logger, app, spinalAPIMiddleware);
+    require('./analysis/analytics/exportImportAnalytic')(logger, app, spinalAPIMiddleware);
     // command
     require('./command/roomListCommandEnable')(logger, app, spinalAPIMiddleware);
     require('./command/roomCommandLight')(logger, app, spinalAPIMiddleware);
