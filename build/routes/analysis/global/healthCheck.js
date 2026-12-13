@@ -4,7 +4,7 @@ const requestUtilities_1 = require("../../../utilities/requestUtilities");
 const spinal_model_analysis_1 = require("spinal-model-analysis");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 /**
- * The run health of the analytics (spinal-model-analysis 3.12.0: AnalysisHealthService): whether
+ * The run health of the analytics (spinal-model-analysis 3.13.0: AnalysisHealthService): whether
  * each one runs as it should — its last run, last success and failure, how long its runs take,
  * whether a run was due and did not happen, whether it still writes anything, whether an organ
  * runs it. Read only, and cheap: no report and no workflow is loaded. The rules are in the
