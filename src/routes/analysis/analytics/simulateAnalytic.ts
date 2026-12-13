@@ -95,6 +95,8 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
       const result = await spinalAnalysisSimulationService.simulate(config as IAnalysisConfigJSON, {
         anchorTarget,
         trace: traceParam(trace),
+        // The macros its MACRO blocks call are this BOS's.
+        graph: (await spinalAPIMiddleware.getProfileGraph(profileId)) as any,
       });
       return res.json({ data: serializeExecutionResult(result), meta });
     } catch (error: any) {

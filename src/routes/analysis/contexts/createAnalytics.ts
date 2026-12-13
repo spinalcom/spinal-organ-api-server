@@ -5,6 +5,7 @@ import { spinalAnalysisFactoryService, VERSION, IAnalysisConfigJSON } from "spin
 import { SpinalGraphService } from 'spinal-env-viewer-graph-service';
 import { SpinalNode } from 'spinal-model-graph';
 import { awaitSync } from '../../../utilities/awaitSync';
+import { takeVersionNote } from '../analytics/versionNote';
 
 module.exports = function (logger: any, app: express.Express, spinalAPIMiddleware: ISpinalAPIMiddleware) {
 
@@ -78,7 +79,8 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
     try {
       const profileId = getProfileId(req);
       const contextId = req.params.contextId;
-      const body = req.body as IAnalysisConfigJSON & { anchorNodeId?: string };
+      // "versionComment" / "versionAuthor" describe the first version this save makes: not part of the config.
+      const { config: body, version } = takeVersionNote(req.body as IAnalysisConfigJSON & { anchorNodeId?: string });
 
       const contextNode: SpinalNode<any> = await spinalAPIMiddleware.load(parseInt(contextId, 10), profileId);
       const graph = await spinalAPIMiddleware.getProfileGraph(profileId);
@@ -94,12 +96,13 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
         config.anchorNodeId = anchorNode.getId().get();
       }
 
-      const errors = spinalAnalysisFactoryService.validateConfig(config);
+      // With its MACRO blocks checked against the macros of this BOS.
+      const errors = await spinalAnalysisFactoryService.validateConfigIn(config, graph as any);
       if (errors.length > 0) {
         return res.status(400).json({ errors });
       }
 
-      const analysisNode = await spinalAnalysisFactoryService.createFromJSON(config, graph);
+      const analysisNode = await spinalAnalysisFactoryService.createFromJSON(config, graph, { version });
       await awaitSync(analysisNode)
       return res.json({
         data: {

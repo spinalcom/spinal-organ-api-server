@@ -84,6 +84,8 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
             const result = await spinal_model_analysis_1.spinalAnalysisSimulationService.simulate(config, {
                 anchorTarget,
                 trace: traceParam(trace),
+                // The macros its MACRO blocks call are this BOS's.
+                graph: (await spinalAPIMiddleware.getProfileGraph(profileId)),
             });
             return res.json({ data: (0, spinal_model_analysis_1.serializeExecutionResult)(result), meta });
         }

@@ -1250,6 +1250,11 @@ function routes(
     app,
     spinalAPIMiddleware
   );
+  require('./analysis/analytics/versionsAnalytic')(
+    logger,
+    app,
+    spinalAPIMiddleware
+  );
   require('./analysis/analytics/simulateAnalytic')(
     logger,
     app,
@@ -1278,6 +1283,13 @@ function routes(
     spinalAPIMiddleware
   );
   require('./analysis/global/migrationCheck')(logger, app, spinalAPIMiddleware);
+  require('./analysis/global/healthCheck')(logger, app, spinalAPIMiddleware);
+  require('./analysis/macros/macros')(logger, app, spinalAPIMiddleware);
+  require('./analysis/analytics/exportImportAnalytic')(
+    logger,
+    app,
+    spinalAPIMiddleware
+  );
 
   // command
   require('./command/roomListCommandEnable')(logger, app, spinalAPIMiddleware);
