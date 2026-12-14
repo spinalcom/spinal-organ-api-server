@@ -22370,6 +22370,35 @@
                         "type": "boolean"
                       }
                     }
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "live",
+                      "shadow"
+                    ],
+                    "description": "shadow — the organ runs it as a dry run on its triggers, keeps its reports and journals what it would send or write"
+                  },
+                  "runPolicy": {
+                    "type": "object",
+                    "description": "Fields not given keep their value",
+                    "properties": {
+                      "organOnly": {
+                        "type": "boolean",
+                        "description": "Only its assigned organ runs it; « Exécuter » here is refused"
+                      },
+                      "runTimeoutMs": {
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "health": {
+                    "type": "object",
+                    "properties": {
+                      "expectWrites": {
+                        "type": "boolean"
+                      }
+                    }
                   }
                 }
               }
@@ -22538,6 +22567,9 @@
           },
           "400": {
             "description": "The analytic could not be loaded, or the execution failed."
+          },
+          "409": {
+            "description": "The analysis runs only in its organ (runPolicy.organOnly, module 3.17.0) — use the dry run"
           }
         }
       }
@@ -23382,6 +23414,30 @@
         }
       }
     },
+    "/api/v1/analysis/secrets": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "The secrets the analysis organs hold (never their values)",
+        "description": "Read from each organ's heartbeat (ANALYSIS_SECRETS_FILE of that organ). `secrets` gives each name once with the organs that hold it; `organs` each organ with its list (absent: an organ before spinal-model-analysis 3.17.0, or without a secrets file).\n",
+        "tags": [
+          "Analysis"
+        ],
+        "responses": {
+          "200": {
+            "description": "The secrets, by name and by organ"
+          },
+          "400": {
+            "description": "The organs' records could not be read"
+          }
+        }
+      }
+    },
     "/api/v1/analysis/organs": {
       "get": {
         "security": [
@@ -23448,7 +23504,7 @@
           }
         ],
         "summary": "Set an organ's assignment record",
-        "description": "Sets `enabled` and/or replaces `analytics`. Creates the organ's file if it doesn't exist yet.",
+        "description": "Sets `enabled` and/or replaces `analytics`. Creates the organ's file if it doesn't exist yet. 409 when one of the analyses runs only in its organ (runPolicy.organOnly) and another organ already has it.",
         "tags": [
           "Analysis"
         ],
@@ -23489,6 +23545,9 @@
           },
           "400": {
             "description": "Bad request"
+          },
+          "409": {
+            "description": "An analysis runs only in its organ and another organ has it"
           }
         }
       }
@@ -23503,7 +23562,7 @@
           }
         ],
         "summary": "Assign one analysis to an organ",
-        "description": "Adds the analysis id to the organ's list (creating the file if needed). Idempotent.",
+        "description": "Adds the analysis id to the organ's list (creating the file if needed). Idempotent. 409 when the analysis runs only in its organ (runPolicy.organOnly) and another organ already has it.",
         "tags": [
           "Analysis"
         ],
@@ -23531,6 +23590,9 @@
           },
           "400": {
             "description": "Bad request"
+          },
+          "409": {
+            "description": "The analysis runs only in its organ and another organ has it"
           }
         }
       },
