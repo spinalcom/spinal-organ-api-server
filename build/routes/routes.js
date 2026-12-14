@@ -355,6 +355,7 @@ function routes(logger, app, spinalAPIMiddleware) {
     require('./analytics/roomResume')(logger, app, spinalAPIMiddleware);
     require('./analysis/global/getInputTypes')(logger, app, spinalAPIMiddleware);
     require('./analysis/global/getTriggerTypes')(logger, app, spinalAPIMiddleware);
+    require('./analysis/global/getSecrets')(logger, app, spinalAPIMiddleware);
     require('./analysis/global/getAlgorithms')(logger, app, spinalAPIMiddleware);
     require('./analysis/global/getAnalyticOptions')(logger, app, spinalAPIMiddleware);
     require('./analysis/contexts/createContext')(logger, app, spinalAPIMiddleware);

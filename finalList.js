@@ -308,6 +308,7 @@ module.exports = [
   "../src/routes/analysis/global/getAnalyticOptions.ts",
   "../src/routes/analysis/global/getInputTypes.ts",
   "../src/routes/analysis/global/getTriggerTypes.ts",
+  "../src/routes/analysis/global/getSecrets.ts",
   "../src/routes/analysis/organs/manageOrganAssignments.ts",
   "../src/routes/analytics/roomResume.ts",
   "../src/routes/command/commandMultiple.ts",
