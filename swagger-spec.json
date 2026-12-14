@@ -31286,6 +31286,128 @@
         }
       }
     },
+    "/api/v1/analysis/analytics/{analyticId}/inbox": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "The webhook inbox of an analytic",
+        "description": "Its counts (received, duplicates, ignored, done, failed runs, waiting, dead letters, the oldest waiting, the next retry), the events waiting or running (no payload), and the dead letters with their payload (the first 4 000 characters). An analytic without a WEBHOOK trigger has an empty inbox.",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "server_id of the analytic"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ stats, events, deadLetters }"
+          },
+          "501": {
+            "description": "The analysis module has no webhook inbox"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/inbox/dead/{eventId}/retry": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Run a dead letter again",
+        "description": "The event goes back to the inbox with its attempts at 0; the organ runs it at its next look (after its cause was fixed).",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "eventId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Back in the inbox"
+          },
+          "404": {
+            "description": "No such dead letter (any more)"
+          },
+          "503": {
+            "description": "The inbox is full"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/inbox/dead/{eventId}": {
+      "delete": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Set a dead letter aside for good",
+        "description": "Its slot is emptied; the event is never run (its cause will not be fixed, or it was handled by hand).",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "eventId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Discarded"
+          },
+          "404": {
+            "description": "No such dead letter (any more)"
+          }
+        }
+      }
+    },
     "/api/v1/analysis/migration-check": {
       "get": {
         "security": [

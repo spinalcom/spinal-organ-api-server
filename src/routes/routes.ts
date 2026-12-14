@@ -1251,6 +1251,11 @@ function routes(
     app,
     spinalAPIMiddleware
   );
+  require('./analysis/analytics/inboxAnalytic')(
+    logger,
+    app,
+    spinalAPIMiddleware
+  );
   require('./analysis/analytics/versionsAnalytic')(
     logger,
     app,

@@ -368,6 +368,7 @@ function routes(logger, app, spinalAPIMiddleware) {
     require('./analysis/analytics/executeAnalytic')(logger, app, spinalAPIMiddleware);
     require('./analysis/analytics/replayAnalytic')(logger, app, spinalAPIMiddleware);
     require('./analysis/analytics/reportsAnalytic')(logger, app, spinalAPIMiddleware);
+    require('./analysis/analytics/inboxAnalytic')(logger, app, spinalAPIMiddleware);
     require('./analysis/analytics/versionsAnalytic')(logger, app, spinalAPIMiddleware);
     require('./analysis/analytics/simulateAnalytic')(logger, app, spinalAPIMiddleware);
     require('./analysis/analytics/deleteAnalytic')(logger, app, spinalAPIMiddleware);
