@@ -21,6 +21,8 @@ import { awaitSync } from '../../../utilities/awaitSync';
  *   macros this BOS already has, what a save would refuse. Nothing is created;
  * - POST /analysis/import                creates the macros that are missing and the analytic, Inactive, on the
  *   nodes chosen.
+ * Both take "hookIds": another hookId for a WEBHOOK trigger whose hookId another analytic of this BOS already
+ * has (two analytics cannot answer the same partner URL), hookId in the bundle → hookId here.
  */
 module.exports = function (logger: any, app: express.Express, spinalAPIMiddleware: ISpinalAPIMiddleware) {
   const meta = { analysisModuleVersion: VERSION };
@@ -92,7 +94,9 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
    *       and what an import does by default (create, reuse, or — different — import under another name).
    *       "targets": for each target, the nodes of this BOS that match it ("candidates", found by the same names
    *       and types from a context of the same name) and "status" — matched (one answer), ambiguous (several:
-   *       choose) or missing (none: choose a node). "contexts": the contexts of this BOS.
+   *       choose) or missing (none: choose a node). "contexts": the contexts of this BOS. A WEBHOOK trigger whose
+   *       hookId another analytic of this BOS already has is a problem; "hookIds" gives it another hookId, and the
+   *       plan is read with it (the import must be sent the same "hookIds").
    *     tags:
    *       - Analysis
    *     requestBody:
@@ -101,15 +105,24 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
    *         application/json:
    *           schema:
    *             type: object
-   *             description: the bundle, as GET /analysis/analytics/{analyticId}/export gives it
+   *             description: >
+   *               the bundle, as GET /analysis/analytics/{analyticId}/export gives it, with "hookIds" beside its
+   *               fields when needed; { bundle, hookIds } is read too
+   *             properties:
+   *               hookIds:
+   *                 type: object
+   *                 description: "hookId of a WEBHOOK trigger in the bundle → the hookId to give it here (the partner's URL changes with it)"
+   *                 additionalProperties:
+   *                   type: string
    *     responses:
    *       200:
    *         description: "{ data: { problems, warnings, analysisName, macros, targets, contexts } }"
    */
   app.post('/api/v1/analysis/import/plan', async (req, res) => {
     try {
+      const { bundle, hookIds } = planBodyOf(req.body);
       const graph = await spinalAPIMiddleware.getProfileGraph(getProfileId(req));
-      const plan = await spinalAnalysisExportService.planImport(bundleOf(req.body), graph as any);
+      const plan = await spinalAnalysisExportService.planImport(bundle, graph as any, { hookIds });
       return res.json({ data: plan, meta });
     } catch (error: any) {
       return handleError(res, error);
@@ -130,8 +143,9 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
    *       anchor or a node, a context name for a context; a target left out takes the plan's match when there is
    *       exactly one. "macros" says what to do with a macro this BOS already has under that name with other
    *       blocks: "rename" (default) imports the bundle's under another name, "reuse" calls this BOS's, "replace"
-   *       saves the bundle's over it — for every analytic that calls it. Refused (400, { errors }) when the plan
-   *       has problems or a target has no node, unless "allowUnresolved".
+   *       saves the bundle's over it — for every analytic that calls it. "hookIds" gives another hookId to a WEBHOOK
+   *       trigger whose hookId another analytic of this BOS already has. Refused (400, { errors }) when the plan
+   *       has problems (a hookId taken among them) or a target has no node, unless "allowUnresolved".
    *     tags:
    *       - Analysis
    *     requestBody:
@@ -161,6 +175,11 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
    *               macros:
    *                 type: object
    *                 description: "macro name → reuse | replace | rename"
+   *               hookIds:
+   *                 type: object
+   *                 description: "hookId of a WEBHOOK trigger in the bundle → the hookId to give it here (the partner's URL changes with it)"
+   *                 additionalProperties:
+   *                   type: string
    *               allowUnresolved:
    *                 type: boolean
    *     responses:
@@ -174,6 +193,7 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
       const profileId = getProfileId(req);
       const body = req.body ?? {};
       const bundle = bundleOf(body.bundle);
+      const hookIds = hookIdsOf(body.hookIds);
       const graph = await spinalAPIMiddleware.getProfileGraph(profileId);
 
       let contextName = typeof body.contextName === 'string' ? body.contextName.trim() : '';
@@ -202,6 +222,7 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
         targets,
         macros: body.macros && typeof body.macros === 'object' ? body.macros : undefined,
         allowUnresolved: body.allowUnresolved === true,
+        hookIds,
       });
       await awaitSync(result.analysisNode as any);
       return res.json({
@@ -231,4 +252,36 @@ function bundleOf(value: unknown): IAnalysisExportBundle {
     }
   }
   return value as IAnalysisExportBundle;
+}
+
+/**
+ * The bundle and the "hookIds" of a plan's body: the bundle with "hookIds" beside its fields, or
+ * { bundle, hookIds } like the import's body. "hookIds" is taken out so the module reads the
+ * bundle as it was exported.
+ */
+function planBodyOf(body: unknown): { bundle: IAnalysisExportBundle; hookIds?: Record<string, string> } {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return { bundle: bundleOf(body) };
+  const { hookIds, ...rest } = body as Record<string, any>;
+  const wrapped = rest.format === undefined && rest.bundle !== undefined;
+  return { bundle: wrapped ? bundleOf(rest.bundle) : (rest as IAnalysisExportBundle), hookIds: hookIdsOf(hookIds) };
+}
+
+/**
+ * "hookIds" as the module takes it: hookId in the bundle → hookId here. An empty value is left
+ * out (the bundle's hookId stays). Anything but an object of strings is refused (400), so that a
+ * client's mistake is not read as "keep the bundle's hookIds".
+ */
+function hookIdsOf(value: unknown): Record<string, string> | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw Object.assign(new Error('"hookIds" must be an object: hookId in the bundle → hookId here'), { code: 400 });
+  }
+  const hookIds: Record<string, string> = {};
+  for (const [from, to] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof to !== 'string') {
+      throw Object.assign(new Error(`"hookIds": the new hookId of "${from}" must be a string`), { code: 400 });
+    }
+    if (to.trim()) hookIds[from] = to.trim();
+  }
+  return hookIds;
 }

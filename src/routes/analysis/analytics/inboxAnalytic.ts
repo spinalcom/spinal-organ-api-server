@@ -10,13 +10,21 @@ import { SpinalNode } from 'spinal-model-graph';
  * partner's notifications the organ keeps and runs one at a time, and the dead letters — the
  * events whose runs failed `maxAttempts` times. Read here, a dead letter is run again (after its
  * cause was fixed) or set aside for good. The logic lives in the module (AnalysisInboxService).
+ *
+ * Only the organ that owns the hook writes the inbox's slots. Its lock holds inside its own
+ * process only, so a slot the api-server wrote at the same time would overwrite an event the
+ * organ had just stored (or the other way round). The api-server therefore only records a
+ * request on the dead letter (requestDeadLetter) and answers 202; the organ applies it under its
+ * lock at its next look at the inbox, within its sync period.
  */
+type DeadLetterAction = 'retry' | 'discard';
+
 type InboxService = {
   stats(node: SpinalNode<any>): Promise<unknown>;
   list(node: SpinalNode<any>): Promise<unknown[]>;
   deadLetters(node: SpinalNode<any>, withPayload?: boolean): Promise<Array<{ payload?: unknown }>>;
-  retryDead(node: SpinalNode<any>, eventId: string): Promise<boolean>;
-  discardDead?(node: SpinalNode<any>, eventId: string): Promise<boolean>;
+  /** Absent before the module that hands dead letters to the organ: such a module cannot be asked. */
+  requestDeadLetter?(node: SpinalNode<any>, eventId: string, action: DeadLetterAction): Promise<'requested' | 'missing'>;
 };
 
 /** The longest payload of a dead letter given back (characters): what to understand its failure. */
@@ -50,6 +58,35 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
   };
 
   /**
+   * Whether an organ reads the analytic's inbox: only an analytic with a WEBHOOK trigger has a
+   * hook, and the organ applies the requests when it looks at that hook's inbox. The inbox of an
+   * analytic whose WEBHOOK trigger was removed keeps its events, but nothing drains it any more.
+   */
+  const hasWebhook = async (analysisNode: SpinalNode<any>): Promise<boolean> => {
+    const triggers = await analysisModule.spinalAnalyticNodeManagerService.getTriggerConfigs(analysisNode);
+    return triggers.some((trigger) => trigger?.type === 'WEBHOOK');
+  };
+
+  /**
+   * Records the retry or discard of a dead letter for the organ: 202 when asked, 404 when no dead
+   * letter has that id (any more), 409 when no organ reads the inbox, 501 with an older module.
+   */
+  const requestDeadLetter = async (req: express.Request, res: express.Response, action: DeadLetterAction) => {
+    const service = withInbox(res);
+    if (!service) return;
+    if (!service.requestDeadLetter) {
+      return res.status(501).send(`The analysis module ${analysisModule.VERSION ?? ''} cannot hand a dead letter to the organ: update it`);
+    }
+    const eventId = req.params.eventId;
+    const analysisNode = await load(req, req.params.analyticId);
+    if (!(await hasWebhook(analysisNode))) return res.status(409).send('no WEBHOOK trigger: no organ reads this inbox');
+    if ((await service.requestDeadLetter(analysisNode, eventId, action)) === 'missing') {
+      return res.status(404).send(`No dead letter "${eventId}" for this analytic`);
+    }
+    return res.status(202).json({ data: { eventId, requested: action }, meta });
+  };
+
+  /**
    * @swagger
    * /api/v1/analysis/analytics/{analyticId}/inbox:
    *   get:
@@ -57,7 +94,13 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
    *       - bearerAuth:
    *           - read
    *     summary: The webhook inbox of an analytic
-   *     description: Its counts (received, duplicates, ignored, done, failed runs, waiting, dead letters, the oldest waiting, the next retry), the events waiting or running (no payload), and the dead letters with their payload (the first 4 000 characters). An analytic without a WEBHOOK trigger has an empty inbox.
+   *     description: >
+   *       Its counts (received, duplicates, ignored, done, failed runs, waiting, dead letters, the oldest waiting,
+   *       the next retry), the events waiting or running (no payload), and the dead letters with their payload
+   *       (the first 4 000 characters). A dead letter whose retry or discard was asked and that the organ has not
+   *       applied yet carries "request": { action ("retry" or "discard"), at (epoch ms) }. An analytic that never
+   *       had a WEBHOOK trigger has an empty inbox; the inbox of one whose WEBHOOK trigger was removed keeps its
+   *       events and dead letters, and nothing drains them any more.
    *     tags:
    *       - Analysis
    *     parameters:
@@ -97,8 +140,12 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
    *     security:
    *       - bearerAuth:
    *           - write
-   *     summary: Run a dead letter again
-   *     description: The event goes back to the inbox with its attempts at 0; the organ runs it at its next look (after its cause was fixed).
+   *     summary: Ask the organ to run a dead letter again
+   *     description: >
+   *       Only the organ writes the inbox: the retry is recorded on the dead letter, and the organ puts the event
+   *       back in the inbox, its attempts at 0, at its next look (within its sync period), then runs it. Until then
+   *       GET …/inbox shows the letter with "request". While the inbox is full the request waits. Use it once the
+   *       cause of the failure is fixed.
    *     tags:
    *       - Analysis
    *     parameters:
@@ -113,22 +160,18 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
    *         schema:
    *           type: string
    *     responses:
-   *       200:
-   *         description: Back in the inbox
+   *       202:
+   *         description: "Asked: { data: { eventId, requested: \"retry\" } }"
    *       404:
    *         description: No such dead letter (any more)
-   *       503:
-   *         description: The inbox is full
+   *       409:
+   *         description: The analytic has no WEBHOOK trigger, so no organ reads its inbox
+   *       501:
+   *         description: The analysis module cannot hand a dead letter to the organ (update it)
    */
   app.post('/api/v1/analysis/analytics/:analyticId/inbox/dead/:eventId/retry', async (req, res) => {
     try {
-      const service = withInbox(res);
-      if (!service) return;
-      const analysisNode = await load(req, req.params.analyticId);
-      const known = (await service.deadLetters(analysisNode)).some((letter: any) => letter.id === req.params.eventId);
-      if (!known) return res.status(404).send(`No dead letter "${req.params.eventId}" for this analytic`);
-      if (!(await service.retryDead(analysisNode, req.params.eventId))) return res.status(503).send('The inbox is full: retry later');
-      return res.json({ data: { eventId: req.params.eventId, retried: true }, meta });
+      return await requestDeadLetter(req, res, 'retry');
     } catch (error: any) {
       return handleError(res, error);
     }
@@ -141,8 +184,11 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
    *     security:
    *       - bearerAuth:
    *           - write
-   *     summary: Set a dead letter aside for good
-   *     description: Its slot is emptied; the event is never run (its cause will not be fixed, or it was handled by hand).
+   *     summary: Ask the organ to set a dead letter aside for good
+   *     description: >
+   *       Only the organ writes the inbox: the discard is recorded on the dead letter, and the organ empties its
+   *       slot at its next look (within its sync period). The event is never run (its cause will not be fixed, or
+   *       it was handled by hand). Until then GET …/inbox shows the letter with "request".
    *     tags:
    *       - Analysis
    *     parameters:
@@ -157,21 +203,18 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
    *         schema:
    *           type: string
    *     responses:
-   *       200:
-   *         description: Discarded
+   *       202:
+   *         description: "Asked: { data: { eventId, requested: \"discard\" } }"
    *       404:
    *         description: No such dead letter (any more)
+   *       409:
+   *         description: The analytic has no WEBHOOK trigger, so no organ reads its inbox
+   *       501:
+   *         description: The analysis module cannot hand a dead letter to the organ (update it)
    */
   app.delete('/api/v1/analysis/analytics/:analyticId/inbox/dead/:eventId', async (req, res) => {
     try {
-      const service = withInbox(res);
-      if (!service) return;
-      if (!service.discardDead) return res.status(501).send('This analysis module cannot discard a dead letter: update it');
-      const analysisNode = await load(req, req.params.analyticId);
-      if (!(await service.discardDead(analysisNode, req.params.eventId))) {
-        return res.status(404).send(`No dead letter "${req.params.eventId}" for this analytic`);
-      }
-      return res.json({ data: { eventId: req.params.eventId, discarded: true }, meta });
+      return await requestDeadLetter(req, res, 'discard');
     } catch (error: any) {
       return handleError(res, error);
     }
