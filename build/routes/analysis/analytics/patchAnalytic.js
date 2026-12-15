@@ -59,6 +59,24 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
      *                     type: integer
      *                   detailed:
      *                     type: boolean
+     *               mode:
+     *                 type: string
+     *                 enum: [live, shadow]
+     *                 description: shadow — the organ runs it as a dry run on its triggers, keeps its reports and journals what it would send or write
+     *               runPolicy:
+     *                 type: object
+     *                 description: Fields not given keep their value
+     *                 properties:
+     *                   organOnly:
+     *                     type: boolean
+     *                     description: Only its assigned organ runs it; « Exécuter » here is refused
+     *                   runTimeoutMs:
+     *                     type: integer
+     *               health:
+     *                 type: object
+     *                 properties:
+     *                   expectWrites:
+     *                     type: boolean
      *     responses:
      *       200:
      *         description: Analytic successfully patched (returns the updated details)
@@ -99,6 +117,13 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
                 patch.errorPolicy = body.errorPolicy;
             if (body.reports !== undefined)
                 patch.reports = body.reports;
+            // spinal-model-analysis 3.17.0: the shadow mode, the run policy, the health settings.
+            if (body.mode !== undefined)
+                patch.mode = body.mode;
+            if (body.runPolicy !== undefined)
+                patch.runPolicy = body.runPolicy;
+            if (body.health !== undefined)
+                patch.health = body.health;
             await spinal_model_analysis_1.spinalAnalysisFactoryService.patchAnalysis(analyticNode, patch);
             await (0, awaitSync_1.awaitSync)(analyticNode);
             const details = await spinal_model_analysis_1.spinalAnalyticNodeManagerService.getAnalyticDetails(analyticNode);

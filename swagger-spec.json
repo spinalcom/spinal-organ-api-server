@@ -22370,6 +22370,35 @@
                         "type": "boolean"
                       }
                     }
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "live",
+                      "shadow"
+                    ],
+                    "description": "shadow — the organ runs it as a dry run on its triggers, keeps its reports and journals what it would send or write"
+                  },
+                  "runPolicy": {
+                    "type": "object",
+                    "description": "Fields not given keep their value",
+                    "properties": {
+                      "organOnly": {
+                        "type": "boolean",
+                        "description": "Only its assigned organ runs it; « Exécuter » here is refused"
+                      },
+                      "runTimeoutMs": {
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "health": {
+                    "type": "object",
+                    "properties": {
+                      "expectWrites": {
+                        "type": "boolean"
+                      }
+                    }
                   }
                 }
               }
@@ -22538,6 +22567,9 @@
           },
           "400": {
             "description": "The analytic could not be loaded, or the execution failed."
+          },
+          "409": {
+            "description": "The analysis runs only in its organ (runPolicy.organOnly, module 3.17.0) — use the dry run"
           }
         }
       }
@@ -23382,6 +23414,30 @@
         }
       }
     },
+    "/api/v1/analysis/secrets": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "The secrets the analysis organs hold (never their values)",
+        "description": "Read from each organ's heartbeat (ANALYSIS_SECRETS_FILE of that organ). `secrets` gives each name once with the organs that hold it; `organs` each organ with its list (absent: an organ before spinal-model-analysis 3.17.0, or without a secrets file).\n",
+        "tags": [
+          "Analysis"
+        ],
+        "responses": {
+          "200": {
+            "description": "The secrets, by name and by organ"
+          },
+          "400": {
+            "description": "The organs' records could not be read"
+          }
+        }
+      }
+    },
     "/api/v1/analysis/organs": {
       "get": {
         "security": [
@@ -23448,7 +23504,7 @@
           }
         ],
         "summary": "Set an organ's assignment record",
-        "description": "Sets `enabled` and/or replaces `analytics`. Creates the organ's file if it doesn't exist yet.",
+        "description": "Sets `enabled` and/or replaces `analytics`. Creates the organ's file if it doesn't exist yet. 409 when one of the analyses runs only in its organ (runPolicy.organOnly) and another organ already has it.",
         "tags": [
           "Analysis"
         ],
@@ -23489,6 +23545,9 @@
           },
           "400": {
             "description": "Bad request"
+          },
+          "409": {
+            "description": "An analysis runs only in its organ and another organ has it"
           }
         }
       }
@@ -23503,7 +23562,7 @@
           }
         ],
         "summary": "Assign one analysis to an organ",
-        "description": "Adds the analysis id to the organ's list (creating the file if needed). Idempotent.",
+        "description": "Adds the analysis id to the organ's list (creating the file if needed). Idempotent. 409 when the analysis runs only in its organ (runPolicy.organOnly) and another organ already has it.",
         "tags": [
           "Analysis"
         ],
@@ -23531,6 +23590,9 @@
           },
           "400": {
             "description": "Bad request"
+          },
+          "409": {
+            "description": "The analysis runs only in its organ and another organ has it"
           }
         }
       },
@@ -31224,6 +31286,137 @@
         }
       }
     },
+    "/api/v1/analysis/analytics/{analyticId}/inbox": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "The webhook inbox of an analytic",
+        "description": "Its counts (received, duplicates, ignored, done, failed runs, waiting, dead letters, the oldest waiting, the next retry), the events waiting or running (no payload), and the dead letters with their payload (the first 4 000 characters). A dead letter whose retry or discard was asked and that the organ has not applied yet carries \"request\": { action (\"retry\" or \"discard\"), at (epoch ms) }. An analytic that never had a WEBHOOK trigger has an empty inbox; the inbox of one whose WEBHOOK trigger was removed keeps its events and dead letters, and nothing drains them any more.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "server_id of the analytic"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ stats, events, deadLetters }"
+          },
+          "501": {
+            "description": "The analysis module has no webhook inbox"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/inbox/dead/{eventId}/retry": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Ask the organ to run a dead letter again",
+        "description": "Only the organ writes the inbox: the retry is recorded on the dead letter, and the organ puts the event back in the inbox, its attempts at 0, at its next look (within its sync period), then runs it. Until then GET …/inbox shows the letter with \"request\". While the inbox is full the request waits. Use it once the cause of the failure is fixed.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "eventId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Asked: { data: { eventId, requested: \"retry\" } }"
+          },
+          "404": {
+            "description": "No such dead letter (any more)"
+          },
+          "409": {
+            "description": "The analytic has no WEBHOOK trigger, so no organ reads its inbox"
+          },
+          "501": {
+            "description": "The analysis module cannot hand a dead letter to the organ (update it)"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/inbox/dead/{eventId}": {
+      "delete": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Ask the organ to set a dead letter aside for good",
+        "description": "Only the organ writes the inbox: the discard is recorded on the dead letter, and the organ empties its slot at its next look (within its sync period). The event is never run (its cause will not be fixed, or it was handled by hand). Until then GET …/inbox shows the letter with \"request\".\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "eventId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Asked: { data: { eventId, requested: \"discard\" } }"
+          },
+          "404": {
+            "description": "No such dead letter (any more)"
+          },
+          "409": {
+            "description": "The analytic has no WEBHOOK trigger, so no organ reads its inbox"
+          },
+          "501": {
+            "description": "The analysis module cannot hand a dead letter to the organ (update it)"
+          }
+        }
+      }
+    },
     "/api/v1/analysis/migration-check": {
       "get": {
         "security": [
@@ -31856,7 +32049,7 @@
           }
         ],
         "summary": "Read an export bundle against this BOS, before importing it",
-        "description": "Nothing is created. \"problems\": what keeps the bundle from being imported (not a bundle, a block this module does not know, a config a save refuses). \"warnings\": what to know (another module version, a context this BOS does not have). \"macros\": for each macro of the bundle, missing / same / different here, and what an import does by default (create, reuse, or — different — import under another name). \"targets\": for each target, the nodes of this BOS that match it (\"candidates\", found by the same names and types from a context of the same name) and \"status\" — matched (one answer), ambiguous (several: choose) or missing (none: choose a node). \"contexts\": the contexts of this BOS.\n",
+        "description": "Nothing is created. \"problems\": what keeps the bundle from being imported (not a bundle, a block this module does not know, a config a save refuses). \"warnings\": what to know (another module version, a context this BOS does not have). \"macros\": for each macro of the bundle, missing / same / different here, and what an import does by default (create, reuse, or — different — import under another name). \"targets\": for each target, the nodes of this BOS that match it (\"candidates\", found by the same names and types from a context of the same name) and \"status\" — matched (one answer), ambiguous (several: choose) or missing (none: choose a node). \"contexts\": the contexts of this BOS. A WEBHOOK trigger whose hookId another analytic of this BOS already has is a problem; \"hookIds\" gives it another hookId, and the plan is read with it (the import must be sent the same \"hookIds\").\n",
         "tags": [
           "Analysis"
         ],
@@ -31866,7 +32059,16 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "description": "the bundle, as GET /analysis/analytics/{analyticId}/export gives it"
+                "description": "the bundle, as GET /analysis/analytics/{analyticId}/export gives it, with \"hookIds\" beside its fields when needed; { bundle, hookIds } is read too\n",
+                "properties": {
+                  "hookIds": {
+                    "type": "object",
+                    "description": "hookId of a WEBHOOK trigger in the bundle → the hookId to give it here (the partner's URL changes with it)",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                }
               }
             }
           }
@@ -31888,7 +32090,7 @@
           }
         ],
         "summary": "Import an export bundle",
-        "description": "Creates the macros this BOS does not have, then the analytic — Inactive — in the analysis context given. \"targets\" says what each target of the bundle is here, by target key: the server id of a node for an anchor or a node, a context name for a context; a target left out takes the plan's match when there is exactly one. \"macros\" says what to do with a macro this BOS already has under that name with other blocks: \"rename\" (default) imports the bundle's under another name, \"reuse\" calls this BOS's, \"replace\" saves the bundle's over it — for every analytic that calls it. Refused (400, { errors }) when the plan has problems or a target has no node, unless \"allowUnresolved\".\n",
+        "description": "Creates the macros this BOS does not have, then the analytic — Inactive — in the analysis context given. \"targets\" says what each target of the bundle is here, by target key: the server id of a node for an anchor or a node, a context name for a context; a target left out takes the plan's match when there is exactly one. \"macros\" says what to do with a macro this BOS already has under that name with other blocks: \"rename\" (default) imports the bundle's under another name, \"reuse\" calls this BOS's, \"replace\" saves the bundle's over it — for every analytic that calls it. \"hookIds\" gives another hookId to a WEBHOOK trigger whose hookId another analytic of this BOS already has. Refused (400, { errors }) when the plan has problems (a hookId taken among them) or a target has no node, unless \"allowUnresolved\".\n",
         "tags": [
           "Analysis"
         ],
@@ -31925,6 +32127,13 @@
                   "macros": {
                     "type": "object",
                     "description": "macro name → reuse | replace | rename"
+                  },
+                  "hookIds": {
+                    "type": "object",
+                    "description": "hookId of a WEBHOOK trigger in the bundle → the hookId to give it here (the partner's URL changes with it)",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
                   },
                   "allowUnresolved": {
                     "type": "boolean"

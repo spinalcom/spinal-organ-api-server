@@ -1204,6 +1204,7 @@ function routes(
     app,
     spinalAPIMiddleware
   );
+  require('./analysis/global/getSecrets')(logger, app, spinalAPIMiddleware);
   require('./analysis/global/getAlgorithms')(logger, app, spinalAPIMiddleware);
   require('./analysis/global/getAnalyticOptions')(
     logger,
@@ -1246,6 +1247,11 @@ function routes(
     spinalAPIMiddleware
   );
   require('./analysis/analytics/reportsAnalytic')(
+    logger,
+    app,
+    spinalAPIMiddleware
+  );
+  require('./analysis/analytics/inboxAnalytic')(
     logger,
     app,
     spinalAPIMiddleware

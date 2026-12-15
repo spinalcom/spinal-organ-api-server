@@ -62,6 +62,24 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
    *                     type: integer
    *                   detailed:
    *                     type: boolean
+   *               mode:
+   *                 type: string
+   *                 enum: [live, shadow]
+   *                 description: shadow — the organ runs it as a dry run on its triggers, keeps its reports and journals what it would send or write
+   *               runPolicy:
+   *                 type: object
+   *                 description: Fields not given keep their value
+   *                 properties:
+   *                   organOnly:
+   *                     type: boolean
+   *                     description: Only its assigned organ runs it; « Exécuter » here is refused
+   *                   runTimeoutMs:
+   *                     type: integer
+   *               health:
+   *                 type: object
+   *                 properties:
+   *                   expectWrites:
+   *                     type: boolean
    *     responses:
    *       200:
    *         description: Analytic successfully patched (returns the updated details)
@@ -92,13 +110,17 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
       SpinalGraphService._addNode(analyticNode);
 
       // Only the metadata fields are patchable here; everything else is ignored.
-      const patch: Partial<Pick<IAnalysisConfigJSON, 'analysisName' | 'description' | 'concurrency' | 'status' | 'errorPolicy' | 'reports'>> = {};
+      const patch: Partial<Pick<IAnalysisConfigJSON, 'analysisName' | 'description' | 'concurrency' | 'status' | 'errorPolicy' | 'reports' | 'mode' | 'runPolicy' | 'health'>> = {};
       if (body.analysisName !== undefined) patch.analysisName = body.analysisName;
       if (body.description !== undefined) patch.description = body.description;
       if (body.concurrency !== undefined) patch.concurrency = body.concurrency;
       if (body.status !== undefined) patch.status = body.status;
       if (body.errorPolicy !== undefined) patch.errorPolicy = body.errorPolicy;
       if (body.reports !== undefined) patch.reports = body.reports;
+      // spinal-model-analysis 3.17.0: the shadow mode, the run policy, the health settings.
+      if (body.mode !== undefined) patch.mode = body.mode;
+      if (body.runPolicy !== undefined) patch.runPolicy = body.runPolicy;
+      if (body.health !== undefined) patch.health = body.health;
 
       await spinalAnalysisFactoryService.patchAnalysis(analyticNode, patch);
       await awaitSync(analyticNode);

@@ -14,6 +14,8 @@ import {
   setAssignmentAnalytics,
   addAssignedAnalytic,
   removeAssignedAnalytic,
+  listOrganStatuses,
+  spinalAnalyticNodeManagerService,
 } from 'spinal-model-analysis';
 
 /**
@@ -41,6 +43,35 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
       ...(heartbeat ? { heartbeat, alive: isHeartbeatAlive(heartbeat) } : {}),
     };
   };
+
+  /**
+   * The analyses among `analyticIds` that run only in their organ (runPolicy.organOnly, module
+   * 3.17.0) and that another organ already has in its list: given to this one too, both organs
+   * would run them, and a partner could get the same creation twice. An id that does not load is
+   * left to the organ, which ignores it.
+   */
+  const organOnlyConflicts = async (organName: string, analyticIds: string[], profileId: any) => {
+    const ids = [...new Set(analyticIds.map(String))];
+    if (!ids.length) return [];
+    const others = (await listOrganStatuses(conn())).filter((organ) => organ.name !== organName && organ.enabled);
+    const conflicts: { analyticId: string; organs: string[] }[] = [];
+    for (const analyticId of ids) {
+      const holders = others.filter((organ) => organ.analytics.includes(analyticId)).map((organ) => organ.name);
+      if (!holders.length || !/^\d+$/.test(analyticId)) continue;
+      const node: any = await spinalAPIMiddleware.load(parseInt(analyticId, 10), profileId).catch(() => undefined);
+      if (!node) continue;
+      const policy = await (spinalAnalyticNodeManagerService as any).getRunPolicy?.(node).catch(() => undefined);
+      if (policy?.organOnly) conflicts.push({ analyticId, organs: holders });
+    }
+    return conflicts;
+  };
+
+  const refuseConflicts = (res: express.Response, conflicts: { analyticId: string; organs: string[] }[]) =>
+    res.status(409).send(
+      'These analyses run only in their organ (runPolicy.organOnly) and another organ already has them: ' +
+      conflicts.map((c) => `${c.analyticId} (${c.organs.join(', ')})`).join('; ') +
+      '. Remove them from that organ first.'
+    );
 
   const handleError = (res: express.Response, error: any) => {
     if (error?.code && error?.message) return res.status(error.code).send(error.message);
@@ -113,7 +144,7 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
    *     security:
    *       - bearerAuth: [write]
    *     summary: Set an organ's assignment record
-   *     description: Sets `enabled` and/or replaces `analytics`. Creates the organ's file if it doesn't exist yet.
+   *     description: Sets `enabled` and/or replaces `analytics`. Creates the organ's file if it doesn't exist yet. 409 when one of the analyses runs only in its organ (runPolicy.organOnly) and another organ already has it.
    *     tags: [Analysis]
    *     parameters:
    *       - in: path
@@ -131,11 +162,12 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
    *               analytics: { type: array, items: { type: string } }
    *     responses:
    *       200: { description: Updated }
+   *       409: { description: An analysis runs only in its organ and another organ has it }
    *       400: { description: Bad request }
    */
   app.put('/api/v1/analysis/organs/:organName/assignment', async (req, res) => {
     try {
-      getProfileId(req);
+      const profileId = getProfileId(req);
       const organName = req.params.organName;
       const { enabled, analytics } = req.body ?? {};
 
@@ -151,6 +183,10 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
         return res.status(400).send('Provide "enabled" and/or "analytics"');
       }
 
+      if (analytics !== undefined) {
+        const conflicts = await organOnlyConflicts(organName, analytics, profileId);
+        if (conflicts.length) return refuseConflicts(res, conflicts);
+      }
       const model = await loadOrCreateAssignmentFile(organName, conn());
       if (analytics !== undefined) setAssignmentAnalytics(model, analytics);
       if (enabled !== undefined) setAssignmentEnabled(model, enabled);
@@ -169,7 +205,7 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
    *     security:
    *       - bearerAuth: [write]
    *     summary: Assign one analysis to an organ
-   *     description: Adds the analysis id to the organ's list (creating the file if needed). Idempotent.
+   *     description: Adds the analysis id to the organ's list (creating the file if needed). Idempotent. 409 when the analysis runs only in its organ (runPolicy.organOnly) and another organ already has it.
    *     tags: [Analysis]
    *     parameters:
    *       - in: path
@@ -182,12 +218,15 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
    *         schema: { type: string }
    *     responses:
    *       200: { description: Assigned }
+   *       409: { description: The analysis runs only in its organ and another organ has it }
    *       400: { description: Bad request }
    */
   app.post('/api/v1/analysis/organs/:organName/analytics/:analyticId', async (req, res) => {
     try {
-      getProfileId(req);
+      const profileId = getProfileId(req);
       const { organName, analyticId } = req.params;
+      const conflicts = await organOnlyConflicts(organName, [analyticId], profileId);
+      if (conflicts.length) return refuseConflicts(res, conflicts);
       const model = await loadOrCreateAssignmentFile(organName, conn());
       const added = addAssignedAnalytic(model, analyticId);
       await awaitSync(model as any);
