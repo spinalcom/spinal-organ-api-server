@@ -23,6 +23,7 @@
  */
 
 import { promises as fs } from 'fs';
+import { hostname } from 'os';
 import { dirname, isAbsolute, resolve } from 'path';
 import { FileSystem } from 'spinal-core-connectorjs';
 import { SpinalNode } from 'spinal-model-graph';
@@ -135,7 +136,9 @@ function forEachLoadedModel(callback: ModelCallback): void {
 export async function writeNodeSnapshot(): Promise<ISnapshotResult> {
   const startedAt = Date.now();
   const filePath = getSnapshotFilePath();
-  const tmpPath = `${filePath}.tmp`;
+  // one temporary file per process : the instances of a cluster, or the
+  // containers sharing a snapshot volume (all pid 1), may write it at once
+  const tmpPath = `${filePath}.${hostname()}-${process.pid}.tmp`;
 
   // Collect the ids in one synchronous walk : the FileSystem keeps loading
   // objects while we write the file.
@@ -181,6 +184,27 @@ export async function writeNodeSnapshot(): Promise<ISnapshotResult> {
   await fs.rename(tmpPath, filePath);
 
   return { ...meta, file: filePath, durationMs: Date.now() - startedAt };
+}
+
+/** a snapshot walks the whole FileSystem, only run one at a time */
+let snapshotRunning = false;
+
+/**
+ * Writes the node snapshot unless one is already being written by this
+ * process, in which case it resolves to null. Shared by the route and the
+ * automatic snapshot taken after the preloading script.
+ *
+ * @export
+ * @return {*}  {(Promise<ISnapshotResult | null>)}
+ */
+export async function takeNodeSnapshot(): Promise<ISnapshotResult | null> {
+  if (snapshotRunning) return null;
+  snapshotRunning = true;
+  try {
+    return await writeNodeSnapshot();
+  } finally {
+    snapshotRunning = false;
+  }
 }
 
 /**

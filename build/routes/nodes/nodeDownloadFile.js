@@ -29,7 +29,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
     /**
      * @swagger
      * /api/v1/node/{id}/download_file:
-     *   get:
+     *   get: &downloadFile
      *     security:
      *       - bearerAuth:
      *         - readOnly
@@ -44,7 +44,8 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
      *       text of the file, served as `text/plain`.
      *
      *
-     *       The handler is mounted for every HTTP method, so a POST to the same URL behaves identically.
+     *       GET and POST are the same: the parameters are read from the path and the query string in
+     *       both cases, and the body of a POST is ignored.
      *     tags:
      *       - Nodes
      *     parameters:
@@ -79,6 +80,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
      *               description: Base64 text, when `encoding=base64`.
      *       400:
      *         description: The document could not be loaded or fetched from the hub (body is `ko`).
+     *   post: *downloadFile
      */
     app.use('/api/v1/node/:id/download_file', async (req, res, next) => {
         try {

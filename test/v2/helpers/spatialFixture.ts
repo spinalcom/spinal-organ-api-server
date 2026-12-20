@@ -80,7 +80,7 @@ export async function createSpatialFixture() {
       spinalConnector: { protocol: 'http', user: '', password: '', host: 'localhost', port: 0 },
       api: { port: 0 },
       file: { path: '' },
-      preload: { workHoursStart: 0, workHoursEnd: 0, idleDelay: 0, batchSize: 1, batchDelay: 0 },
+      preload: { idleDelay: 0, batchSize: 1, batchDelay: 0 },
     },
     get conn(): spinal.FileSystem { throw new Error('No hub connection in unit tests'); },
     loadedPtr: new Map(),

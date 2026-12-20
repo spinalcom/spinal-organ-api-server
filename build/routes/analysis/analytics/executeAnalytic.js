@@ -44,6 +44,8 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
      *                 type: boolean
      *                 description: false keeps this run out of the analytic's execution reports (GET /reports); kept by default
      *     responses:
+     *       409:
+     *         description: The analysis runs only in its organ (runPolicy.organOnly, module 3.17.0) — use the dry run
      *       200:
      *         description: Analytic successfully executed
      *         content:
@@ -99,6 +101,13 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
             const analyticId = req.params.analyticId;
             const analysisNode = await spinalAPIMiddleware.load(parseInt(analyticId, 10), profileId);
             spinal_env_viewer_graph_service_1.SpinalGraphService._addNode(analysisNode);
+            // An analysis that runs only in its organ (spinal-model-analysis 3.17.0) is not run here for
+            // real: it would run beside the organ, and a partner could get the same creation twice.
+            const runPolicy = await spinal_model_analysis_1.spinalAnalyticNodeManagerService.getRunPolicy?.(analysisNode).catch(() => undefined);
+            if (runPolicy?.organOnly) {
+                return res.status(409).send('This analysis runs only in its organ (runPolicy.organOnly): « Exécuter » would run it a second time beside the organ. ' +
+                    'Use « Simuler » or the dry run (POST /api/v1/analysis/analytics/:analyticId/dry-run), which write and send nothing.');
+            }
             // What ran inside each FOREACH / FILTER / IF, unless asked not to — the builder's
             // « Exécuter » shows it on the blocks inside.
             const asked = req.body?.trace;

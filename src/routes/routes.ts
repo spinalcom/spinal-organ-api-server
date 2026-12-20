@@ -201,6 +201,7 @@ function routes(
   require('./BIM/bimFileContext')(logger, app, spinalAPIMiddleware);
   require('./BIM/viewer/viewer')(logger, app, spinalAPIMiddleware);
   require('./BIM/getBimObjectsInfo')(logger, app, spinalAPIMiddleware);
+  require('./BIM/getBimObjectsProperties')(logger, app, spinalAPIMiddleware);
 
   // tickets routes
   require('./tickets/workflows/createWorkflow')(
@@ -1203,6 +1204,7 @@ function routes(
     app,
     spinalAPIMiddleware
   );
+  require('./analysis/global/getSecrets')(logger, app, spinalAPIMiddleware);
   require('./analysis/global/getAlgorithms')(logger, app, spinalAPIMiddleware);
   require('./analysis/global/getAnalyticOptions')(
     logger,
@@ -1249,6 +1251,16 @@ function routes(
     app,
     spinalAPIMiddleware
   );
+  require('./analysis/analytics/inboxAnalytic')(
+    logger,
+    app,
+    spinalAPIMiddleware
+  );
+  require('./analysis/analytics/versionsAnalytic')(
+    logger,
+    app,
+    spinalAPIMiddleware
+  );
   require('./analysis/analytics/simulateAnalytic')(
     logger,
     app,
@@ -1272,6 +1284,14 @@ function routes(
     spinalAPIMiddleware
   );
   require('./analysis/organs/manageOrganAssignments')(
+    logger,
+    app,
+    spinalAPIMiddleware
+  );
+  require('./analysis/global/migrationCheck')(logger, app, spinalAPIMiddleware);
+  require('./analysis/global/healthCheck')(logger, app, spinalAPIMiddleware);
+  require('./analysis/macros/macros')(logger, app, spinalAPIMiddleware);
+  require('./analysis/analytics/exportImportAnalytic')(
     logger,
     app,
     spinalAPIMiddleware

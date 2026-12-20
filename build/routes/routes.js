@@ -96,6 +96,7 @@ function routes(logger, app, spinalAPIMiddleware) {
     require('./BIM/bimFileContext')(logger, app, spinalAPIMiddleware);
     require('./BIM/viewer/viewer')(logger, app, spinalAPIMiddleware);
     require('./BIM/getBimObjectsInfo')(logger, app, spinalAPIMiddleware);
+    require('./BIM/getBimObjectsProperties')(logger, app, spinalAPIMiddleware);
     // tickets routes
     require('./tickets/workflows/createWorkflow')(logger, app, spinalAPIMiddleware);
     require('./tickets/workflows/deleteWorkflow')(logger, app, spinalAPIMiddleware);
@@ -354,6 +355,7 @@ function routes(logger, app, spinalAPIMiddleware) {
     require('./analytics/roomResume')(logger, app, spinalAPIMiddleware);
     require('./analysis/global/getInputTypes')(logger, app, spinalAPIMiddleware);
     require('./analysis/global/getTriggerTypes')(logger, app, spinalAPIMiddleware);
+    require('./analysis/global/getSecrets')(logger, app, spinalAPIMiddleware);
     require('./analysis/global/getAlgorithms')(logger, app, spinalAPIMiddleware);
     require('./analysis/global/getAnalyticOptions')(logger, app, spinalAPIMiddleware);
     require('./analysis/contexts/createContext')(logger, app, spinalAPIMiddleware);
@@ -366,11 +368,17 @@ function routes(logger, app, spinalAPIMiddleware) {
     require('./analysis/analytics/executeAnalytic')(logger, app, spinalAPIMiddleware);
     require('./analysis/analytics/replayAnalytic')(logger, app, spinalAPIMiddleware);
     require('./analysis/analytics/reportsAnalytic')(logger, app, spinalAPIMiddleware);
+    require('./analysis/analytics/inboxAnalytic')(logger, app, spinalAPIMiddleware);
+    require('./analysis/analytics/versionsAnalytic')(logger, app, spinalAPIMiddleware);
     require('./analysis/analytics/simulateAnalytic')(logger, app, spinalAPIMiddleware);
     require('./analysis/analytics/deleteAnalytic')(logger, app, spinalAPIMiddleware);
     require('./analysis/analytics/modifyAnalytic')(logger, app, spinalAPIMiddleware);
     require('./analysis/analytics/patchAnalytic')(logger, app, spinalAPIMiddleware);
     require('./analysis/organs/manageOrganAssignments')(logger, app, spinalAPIMiddleware);
+    require('./analysis/global/migrationCheck')(logger, app, spinalAPIMiddleware);
+    require('./analysis/global/healthCheck')(logger, app, spinalAPIMiddleware);
+    require('./analysis/macros/macros')(logger, app, spinalAPIMiddleware);
+    require('./analysis/analytics/exportImportAnalytic')(logger, app, spinalAPIMiddleware);
     // command
     require('./command/roomListCommandEnable')(logger, app, spinalAPIMiddleware);
     require('./command/roomCommandLight')(logger, app, spinalAPIMiddleware);

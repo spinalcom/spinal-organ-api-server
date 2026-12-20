@@ -43,7 +43,7 @@ spinalcom-utils i
 
 ### Requirements
 
-You must have a .env file at the root of the project with the following variables :
+You must have a .env file at the root of the project with the following variables (`.env copy` is a template that describes every variable, its accepted values and its default) :
 
 ````bash
 SPINAL_USER_ID=XXX
@@ -71,31 +71,34 @@ BIM_FILE_LOCAL_PATH="../../nerve-center/memory/viewerForgeFiles"   #OPTIONAL
 BIM_FILE_CACHE_MAXAGE=31536000    #OPTIONAL
 # BIM_FILE_CACHE_IMMUTABLE=1   # default on when a max-age is set; set to 0 to drop `immutable`
 
+# /api/v1/BIM/getBimObjectsProperties reads the property database of the models
+# (from disk with BIM_FILE_LOCAL_PATH, from the hub otherwise) and keeps the last
+# few parsed in memory: a large model can take a few hundred MB once parsed.
+# BIM_PROPERTY_DB_CACHE_SIZE=5   #OPTIONAL number of models kept, default 5
+
 #AGENT_MONITORING
 ENABLE_MONITORING_API="" # accept 1 | 0 | true | false, enable/disable monitoring api routes
 MONITORING_AGENT_CONFIG_PATH="" # Path of monitoring agent config file
 ```
 
-you can disable monitoring if you add the `DISABLE_MONITORING` in the .env file
+you can disable monitoring by setting `DISABLE_MONITORING` to `1`, `true` or `yes` in the .env file (any other value, `false` included, keeps it enabled)
 
 ```bash
-DISABLE_MONITORING="true"                     # If not Commented will not enable monitoring
+DISABLE_MONITORING="true"                     # 1 | true | yes disable monitoring, any other value keeps it
 ````
 
-## Preloading : work hours and the node snapshot
+## Preloading and the node snapshot
 
-`PRELOAD_SCRIPT="1"` enables preloading, and the time of day the organ starts at
-decides how it preloads :
+`PRELOAD_SCRIPT="1"` enables preloading (fill `preload_config.js`). How an
+instance preloads depends on its startup role :
 
--   **outside the work hours** : the preloading script runs as before, blocking,
-    before the server starts listening (fill `preload_config.js`).
--   **during the work hours, with a snapshot** : the preloading script is
-    skipped, the server listens right away, and the nodes of the last snapshot
-    are loaded back progressively, a batch at a time, during the idle time
-    between requests.
--   **during the work hours, without a snapshot** (no file yet, or one that
-    cannot be read) : nothing to load back, so the preloading script runs as if
-    outside the work hours.
+-   **a single instance** (no PM2 cluster, no `STARTUP_ROLE`) : the server
+    listens right away. In the background, the nodes of the last snapshot are
+    loaded back progressively, a batch at a time, during the idle time between
+    requests ; then the preloading script runs ; then a fresh snapshot is
+    written.
+-   **several instances** : see below, some instances listen right away while
+    the others run the preloading script before listening.
 
 When nodes fail to load, the run logs them grouped by reason, with a few ids
 each, and writes the full list next to the snapshot
@@ -103,10 +106,53 @@ each, and writes the full list next to the snapshot
 on load reports the nodes that profile may not read as `401 Unauthorized`, and
 the nodes deleted since the snapshot was taken as `404`.
 
-The snapshot itself is written by `POST /api/v1/snapshot/nodes`, which walks
+The snapshot is written automatically once the preloading script has run to
+its end (not when it failed half way, the previous snapshot is kept then), so
+that the next start has a fresh one to load back. Set
+`SNAPSHOT_AFTER_PRELOAD="0"` to turn that off.
+
+It can also be written on demand by `POST /api/v1/snapshot/nodes`, which walks
 `FileSystem._objects` and stores the `_server_id` of every loaded node. Take one
 while the organ is warm (typically at the end of a working day) and the next
 restart will know what is worth loading back.
+
+### Several instances (PM2 cluster)
+
+Every instance of a PM2 cluster has its own cache, and PM2 only sends requests
+to an instance once it listens. So the instances split the start between them,
+from the index PM2 gives each one (`NODE_APP_INSTANCE`) :
+
+-   the first `FAST_START_INSTANCES` instances (1 by default) never run the
+    preloading script : they listen right away, and load the node snapshot in
+    the background when there is one ;
+-   the others run the preloading script, then listen ;
+-   the first of those others is the only one that writes the snapshot after
+    its preloading script.
+
+The organ answers as soon as the fast instance listens, and the warmed
+instances join it once their script is done. `FAST_START_INSTANCES=0` makes
+every instance run the script before listening ; a value that would leave no
+instance to run it makes every instance behave as a single one (listen right
+away, preload in the background), and only the first writes the snapshot.
+
+```bash
+PM2_INSTANCES=3              # read to know the size of the cluster ("max" : one per cpu)
+FAST_START_INSTANCES=1       # OPTIONAL | default 1 | instances that listen right away
+```
+
+After a `pm2 scale`, update `PM2_INSTANCES` in the .env too.
+
+Without PM2 (Docker for instance, one process per container, every replica
+with the same environment), set the role explicitly : it takes precedence over
+the PM2 index. Run one service with `STARTUP_ROLE=fast` and one with
+`STARTUP_ROLE=preload`, share the `snapshots/` folder between them (a volume),
+and only route traffic to the containers that listen (a healthcheck). Every
+`preload` container writes the snapshot after its script, the file is replaced
+atomically.
+
+```bash
+STARTUP_ROLE=fast            # OPTIONAL | fast or preload, overrides NODE_APP_INSTANCE / FAST_START_INSTANCES
+```
 
 ### Embedding the API server in another organ
 
@@ -118,21 +164,20 @@ used to be called, before the server listens :
 ```ts
 import { runPreloading } from "spinal-organ-api-server";
 
-// picks the strategy from the time of day, resolves right away when it went
-// for the snapshot, awaits the preloading script otherwise
+// picks the strategy from the startup role of the instance : resolves right
+// away for a single or fast instance, awaits the preloading script otherwise
 await runPreloading(spinalAPIMiddleware, adminProfileId, preload_config);
 ```
 
 The settings come from `spinalAPIMiddleware.config.preload`, so a host controls
-the work hours and the batching through its own middleware config. The profile
+the batching through its own middleware config. The profile
 id matters : hosts that check the rights of a profile when loading a node must
 pass the same admin profile id they pass to the preloading script, otherwise
 every load is refused.
 
 ```bash
-WORK_HOURS_START="8"                          # OPTIONAL | default 8  | start of the work hours, "HH" or "HH:MM", local time
-WORK_HOURS_END="19"                           # OPTIONAL | default 19 | end of the work hours, exclusive. A window ending before it starts wraps at midnight
 SNAPSHOT_FILE="snapshots/nodes.json"          # OPTIONAL | default snapshots/nodes.json | where the snapshot is written and read back from
+SNAPSHOT_AFTER_PRELOAD="1"                    # OPTIONAL | default 1    | write the snapshot once the preloading script is done. "0" disables it
 PRELOAD_IDLE_DELAY="2000"                     # OPTIONAL | default 2000 | ms without any request before the snapshot loader loads a batch. 0 disables the idle wait
 PRELOAD_BATCH_SIZE="20"                       # OPTIONAL | default 20   | nodes loaded per batch. A batch that has started runs to its end, so this is also how much work can overlap with an incoming request
 PRELOAD_BATCH_DELAY="50"                      # OPTIONAL | default 50   | ms between two batches

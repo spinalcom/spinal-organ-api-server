@@ -23,23 +23,17 @@
  */
 
 import express from 'express';
-import * as fs from 'fs';
 const proxy = require('express-http-proxy');
 
 import morgan = require('morgan');
-function createUrl(urlStr, port, protocol) {
-  urlStr = urlStr.startsWith(protocol) ? urlStr : `${protocol}://${urlStr}`;
-  urlStr = typeof port !== 'undefined' ? `${urlStr}:${port}` : urlStr;
-  const url = new URL(urlStr);
-  return url;
-}
+import {
+  getHubUrl,
+  getLocalViewerFilesPath,
+  VIEWER_FILES_HUB_PREFIX,
+} from '../bimFileSource';
 
 module.exports = function (logger, app, spinalAPIMiddleware) {
-  const hubUrl = createUrl(
-    spinalAPIMiddleware.config.spinalConnector.host,
-    spinalAPIMiddleware.config.spinalConnector.port,
-    spinalAPIMiddleware.config.spinalConnector.protocol
-  );
+  const hubUrl = getHubUrl(spinalAPIMiddleware.config);
   // Cache policy for the viewer/BIM files.
   // A folder id embeds the model path + an upload timestamp, so a given id is
   // immutable: re-publishing a model produces a new id (a new URL). That makes a
@@ -70,7 +64,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
     limit: '1tb', // 1 tb
     proxyReqPathResolver: function (req) {
       const url = req.url;
-      return `/html/viewerForgeFiles/${url.replace(/^\/+/, '')}`;
+      return `${VIEWER_FILES_HUB_PREFIX}${url.replace(/^\/+/, '')}`;
     },
     // Apply the same cache policy to files fetched from the hub so proxied
     // responses get cached by the browser too (only on successful responses).
@@ -96,25 +90,19 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
   // being proxied to the http-server on every request.
   // The static handler uses `fallthrough: true`, so any file that is missing
   // locally transparently falls back to the hub proxy
-  const localPath = (process.env.BIM_FILE_LOCAL_PATH || '').trim();
+  const localPath = getLocalViewerFilesPath(true);
   let localStatic: express.RequestHandler | null = null;
   if (localPath) {
-    if (fs.existsSync(localPath) && fs.statSync(localPath).isDirectory()) {
-      localStatic = express.static(localPath, {
-        index: false,
-        redirect: false,
-        fallthrough: true, // missing file -> fall back to the hub proxy
-        maxAge: cacheMaxAgeSeconds * 1000, // express expects milliseconds
-        immutable: cacheImmutable,
-      });
-      console.log(
-        `[BIM/file] Local file mode ENABLED, serving from disk: ${localPath}`
-      );
-    } else {
-      console.warn(
-        `[BIM/file] BIM_FILE_LOCAL_PATH is set to "${localPath}" but it is not a valid directory. Falling back to the hub proxy.`
-      );
-    }
+    localStatic = express.static(localPath, {
+      index: false,
+      redirect: false,
+      fallthrough: true, // missing file -> fall back to the hub proxy
+      maxAge: cacheMaxAgeSeconds * 1000, // express expects milliseconds
+      immutable: cacheImmutable,
+    });
+    console.log(
+      `[BIM/file] Local file mode ENABLED, serving from disk: ${localPath}`
+    );
   }
 
   /**

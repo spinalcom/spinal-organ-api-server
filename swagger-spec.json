@@ -3176,6 +3176,139 @@
             "default": false
           }
         }
+      },
+      "IBimObjectsProperties": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IBimFileProperties"
+            }
+          },
+          "serverIdsNotFound": {
+            "description": "The server IDs that are not a BIMObject this profile can read.",
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          }
+        },
+        "required": [
+          "results",
+          "serverIdsNotFound"
+        ]
+      },
+      "IBimFileProperties": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "$ref": "#/components/schemas/IModel"
+          },
+          "objects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IBimObjectProperties"
+            }
+          },
+          "notFound": {
+            "description": "The dbIds asked for this file that are not in its model.",
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "error": {
+            "description": "Why the model of this file could not be read, when it could not.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "objects",
+          "notFound"
+        ]
+      },
+      "IBimObjectProperties": {
+        "type": "object",
+        "properties": {
+          "serverId": {
+            "description": "The server ID it was asked by, when asked through serverIds.",
+            "type": "integer"
+          },
+          "dbid": {
+            "type": "integer"
+          },
+          "externalId": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "properties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ISvfProperty"
+            }
+          }
+        },
+        "required": [
+          "dbid",
+          "externalId",
+          "name",
+          "properties"
+        ]
+      },
+      "ISvfProperty": {
+        "type": "object",
+        "properties": {
+          "attributeName": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "displayCategory": {
+            "type": "string"
+          },
+          "displayValue": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "type": {
+            "description": "The attribute type : 0 unknown, 1 boolean, 2 integer, 3 double, 4 float, 10 blob, 11 dbKey, 20 string, 21 localizable string, 22 date time, 23 geo location, 24 position.",
+            "type": "integer"
+          },
+          "units": {
+            "type": "string",
+            "nullable": true
+          },
+          "precision": {
+            "type": "integer"
+          },
+          "hidden": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "attributeName",
+          "displayName",
+          "displayCategory",
+          "displayValue",
+          "type",
+          "units",
+          "precision",
+          "hidden"
+        ]
       }
     },
     "examples": {
@@ -5222,7 +5355,69 @@
           }
         ],
         "summary": "Download a document attached to a node",
-        "description": "Streams back the content of a document stored on the hub. The `id` is the `dynamicId` of the **file** as returned by `/api/v1/node/{id}/file_list`, not the ID of the node it hangs on.\n\nBy default the body is the raw file, with the `Content-Type` guessed from its name (falling back to `application/octet-stream`). With `encoding=base64` the body is instead the base64 text of the file, served as `text/plain`.\n\nThe handler is mounted for every HTTP method, so a POST to the same URL behaves identically.",
+        "description": "Streams back the content of a document stored on the hub. The `id` is the `dynamicId` of the **file** as returned by `/api/v1/node/{id}/file_list`, not the ID of the node it hangs on.\n\nBy default the body is the raw file, with the `Content-Type` guessed from its name (falling back to `application/octet-stream`). With `encoding=base64` the body is instead the base64 text of the file, served as `text/plain`.\n\nGET and POST are the same: the parameters are read from the path and the query string in both cases, and the body of a POST is ignored.",
+        "tags": [
+          "Nodes"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "description": "Dynamic ID of the document, as returned by `/api/v1/node/{id}/file_list`.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "in": "query",
+            "name": "encoding",
+            "description": "`binary` (default) streams the raw file; `base64` returns its base64 text as `text/plain`. Any other value is treated as `binary`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "binary",
+                "base64"
+              ],
+              "default": "binary"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The document content.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "description": "Base64 text, when `encoding=base64`."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The document could not be loaded or fetched from the hub (body is `ko`)."
+          }
+        }
+      },
+      "post": {
+        "security": [
+          {
+            "bearerAuth": [
+              "readOnly"
+            ]
+          }
+        ],
+        "summary": "Download a document attached to a node",
+        "description": "Streams back the content of a document stored on the hub. The `id` is the `dynamicId` of the **file** as returned by `/api/v1/node/{id}/file_list`, not the ID of the node it hangs on.\n\nBy default the body is the raw file, with the `Content-Type` guessed from its name (falling back to `application/octet-stream`). With `encoding=base64` the body is instead the base64 text of the file, served as `text/plain`.\n\nGET and POST are the same: the parameters are read from the path and the query string in both cases, and the body of a POST is ignored.",
         "tags": [
           "Nodes"
         ],
@@ -22125,6 +22320,14 @@
                     "items": {
                       "type": "object"
                     }
+                  },
+                  "versionComment": {
+                    "type": "string",
+                    "description": "A comment kept with the version this save makes (see GET …/versions); not part of the analytic"
+                  },
+                  "versionAuthor": {
+                    "type": "string",
+                    "description": "Who saves, kept with the version; not part of the analytic"
                   }
                 }
               }
@@ -22169,7 +22372,7 @@
             ]
           }
         ],
-        "summary": "Partially update an analytic's metadata (name / description / concurrency / status / errorPolicy)",
+        "summary": "Partially update an analytic's metadata (name / description / concurrency / status / errorPolicy / reports)",
         "description": "Updates only the metadata fields present in the body — analysisName, description, concurrency, status and/or errorPolicy — leaving the workflows, anchor and triggers untouched. Use the PUT route for a full replace (which rebuilds the workflows). Unlike PUT, this does not bump the analysis revision: none of these fields require the organ to rebuild triggers/bindings (status is handled by the active-gate, concurrency and errorPolicy are read per run). Any other fields in the body (workflows, anchor, triggers) are ignored.\n",
         "tags": [
           "Analysis"
@@ -22214,6 +22417,50 @@
                       "continue",
                       "stop"
                     ]
+                  },
+                  "reports": {
+                    "type": "object",
+                    "description": "Execution reports kept — the fields given change, the others stay",
+                    "properties": {
+                      "keep": {
+                        "type": "integer"
+                      },
+                      "keepFailed": {
+                        "type": "integer"
+                      },
+                      "detailed": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "live",
+                      "shadow"
+                    ],
+                    "description": "shadow — the organ runs it as a dry run on its triggers, keeps its reports and journals what it would send or write"
+                  },
+                  "runPolicy": {
+                    "type": "object",
+                    "description": "Fields not given keep their value",
+                    "properties": {
+                      "organOnly": {
+                        "type": "boolean",
+                        "description": "Only its assigned organ runs it; « Exécuter » here is refused"
+                      },
+                      "runTimeoutMs": {
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "health": {
+                    "type": "object",
+                    "properties": {
+                      "expectWrites": {
+                        "type": "boolean"
+                      }
+                    }
                   }
                 }
               }
@@ -22261,7 +22508,7 @@
           }
         ],
         "summary": "Execute a specific analytic by its ID",
-        "description": "Runs the full analysis pipeline (worknode resolver → input workflow → execution workflow) for the given analytic and returns the per-work-node execution results.",
+        "description": "Runs the full analysis pipeline (worknode resolver → input workflow → execution workflow) for the given analytic, for real — the blocks that write do write — and returns the per-work-node execution results, with, per work node, what ran inside each FOREACH / FILTER / IF (subWorkflows), unless \"trace\" is false. To run it without writing, see POST /dry-run; to run a config that is not created, POST /analysis/simulate.",
         "tags": [
           "Analysis"
         ],
@@ -22276,6 +22523,38 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "trace": {
+                    "description": "false leaves out the detail of the FOREACH / FILTER / IF runs (subWorkflows); { \"maxRuns\" n } keeps n runs per loop, plus n among those that failed (default 50)",
+                    "oneOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "maxRuns": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "report": {
+                    "type": "boolean",
+                    "description": "false keeps this run out of the analytic's execution reports (GET /reports); kept by default"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Analytic successfully executed",
@@ -22315,6 +22594,20 @@
                               },
                               "error": {
                                 "type": "string"
+                              },
+                              "blockFailures": {
+                                "type": "array",
+                                "description": "Blocks that failed or were skipped; inside a FOREACH / FILTER / IF, \"within\" says which element or branch",
+                                "items": {
+                                  "type": "object"
+                                }
+                              },
+                              "subWorkflows": {
+                                "type": "array",
+                                "description": "Per FOREACH / FILTER / IF, its runs (element or branch) with what the blocks inside gave",
+                                "items": {
+                                  "type": "object"
+                                }
                               }
                             }
                           }
@@ -22336,6 +22629,105 @@
           },
           "400": {
             "description": "The analytic could not be loaded, or the execution failed."
+          },
+          "409": {
+            "description": "The analysis runs only in its organ (runPolicy.organOnly, module 3.17.0) — use the dry run"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/simulate": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Simulate an analysis config that is not created",
+        "description": "Runs the config — the same JSON as POST /analysis/contexts/{contextId}/analytics — on the building's real nodes, writing nothing and creating nothing. The blocks that change something do not run; the result says what each would have been given (blockFailures, reason \"dryRun\"), and dryRun.writes lists the points the timeseries blocks would have written. A config the creation would refuse is refused the same way (400, { errors }). Triggers are not checked: they do not change a run.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "anchorNodeId"
+                ],
+                "properties": {
+                  "anchorNodeId": {
+                    "type": "string",
+                    "description": "server_id (dynamicId) of the node the analysis works from"
+                  },
+                  "trace": {
+                    "description": "false leaves out the detail of the FOREACH / FILTER / IF runs; { \"maxRuns\" n } keeps n runs per loop (default 50)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The result, as POST /execute returns it, with \"dryRun\" { writes }"
+          },
+          "400": {
+            "description": "The config is refused ({ errors }), or the anchor could not be loaded"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/dry-run": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Run an analytic without writing anything (dry run)",
+        "description": "Runs the analytic as it is saved, on the building's real nodes, like POST /execute — but the blocks that change something do not run: the result says what each would have been given (blockFailures, reason \"dryRun\"), and dryRun.writes lists the points the timeseries blocks would have written. Not kept in the analytic's execution history.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "server_id of the analytic"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "trace": {
+                    "description": "false leaves out the detail of the FOREACH / FILTER / IF runs; { \"maxRuns\" n } keeps n runs per loop (default 50)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The result, as POST /execute returns it, with \"dryRun\" { writes }"
+          },
+          "400": {
+            "description": "The analytic could not be loaded, or the run failed"
           }
         }
       }
@@ -23084,6 +23476,30 @@
         }
       }
     },
+    "/api/v1/analysis/secrets": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "The secrets the analysis organs hold (never their values)",
+        "description": "Read from each organ's heartbeat (ANALYSIS_SECRETS_FILE of that organ). `secrets` gives each name once with the organs that hold it; `organs` each organ with its list (absent: an organ before spinal-model-analysis 3.17.0, or without a secrets file).\n",
+        "tags": [
+          "Analysis"
+        ],
+        "responses": {
+          "200": {
+            "description": "The secrets, by name and by organ"
+          },
+          "400": {
+            "description": "The organs' records could not be read"
+          }
+        }
+      }
+    },
     "/api/v1/analysis/organs": {
       "get": {
         "security": [
@@ -23094,7 +23510,7 @@
           }
         ],
         "summary": "List analysis organs and their assignment records",
-        "description": "Lists every organ that has an assignment file in /etc/Organs/Analysis, with its enabled flag and assigned analytic ids.",
+        "description": "Lists every organ that has an assignment file in /etc/Organs/Analysis, with its enabled flag and assigned analytic ids — and, for an organ that writes one (analysis module 3.13.0), its \"heartbeat\" { at, everyMs, startedAt, moduleVersion, handling } and whether it is \"alive\".",
         "tags": [
           "Analysis"
         ],
@@ -23150,7 +23566,7 @@
           }
         ],
         "summary": "Set an organ's assignment record",
-        "description": "Sets `enabled` and/or replaces `analytics`. Creates the organ's file if it doesn't exist yet.",
+        "description": "Sets `enabled` and/or replaces `analytics`. Creates the organ's file if it doesn't exist yet. 409 when one of the analyses runs only in its organ (runPolicy.organOnly) and another organ already has it.",
         "tags": [
           "Analysis"
         ],
@@ -23191,6 +23607,9 @@
           },
           "400": {
             "description": "Bad request"
+          },
+          "409": {
+            "description": "An analysis runs only in its organ and another organ has it"
           }
         }
       }
@@ -23205,7 +23624,7 @@
           }
         ],
         "summary": "Assign one analysis to an organ",
-        "description": "Adds the analysis id to the organ's list (creating the file if needed). Idempotent.",
+        "description": "Adds the analysis id to the organ's list (creating the file if needed). Idempotent. 409 when the analysis runs only in its organ (runPolicy.organOnly) and another organ already has it.",
         "tags": [
           "Analysis"
         ],
@@ -23233,6 +23652,9 @@
           },
           "400": {
             "description": "Bad request"
+          },
+          "409": {
+            "description": "The analysis runs only in its organ and another organ has it"
           }
         }
       },
@@ -30786,6 +31208,1288 @@
           },
           "404": {
             "description": "No such job for this analytic"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/reports": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "The execution reports an analytic keeps",
+        "description": "Their summaries, newest first — when and how long it ran, who ran it (the organ and its trigger, or the API), its status and counts. \"outdated\" marks a report of an older version of the analytic (it was modified since). Loads no report in full.",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "server_id of the analytic"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ analysisId, revision, settings, reports }"
+          },
+          "400": {
+            "description": "The analytic could not be loaded"
+          }
+        }
+      },
+      "delete": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Empty an analytic's execution reports",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ cleared: number of reports removed }"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/reports/{reportId}": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "An execution report in full",
+        "description": "The summary, and the result as POST /execute returns it, made smaller to be kept (failing work nodes first; long arrays stored as { \"_truncatedArray\" { length, items } }; \"trimmed\" lists what was left out).",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "reportId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The report"
+          },
+          "404": {
+            "description": "The analytic keeps no such report (any more)"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/contexts/{contextId}/analytics/reports/latest": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "The newest execution report of each analytic of a context",
+        "description": "Per analytic (by server_id), the summary of its newest report, or null — for a list to show how each one last ran.",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contextId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ [analyticServerId]: summary | null }"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/inbox": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "The webhook inbox of an analytic",
+        "description": "Its counts (received, duplicates, ignored, done, failed runs, waiting, dead letters, the oldest waiting, the next retry), the events waiting or running (no payload), and the dead letters with their payload (the first 4 000 characters). A dead letter whose retry or discard was asked and that the organ has not applied yet carries \"request\": { action (\"retry\" or \"discard\"), at (epoch ms) }. An analytic that never had a WEBHOOK trigger has an empty inbox; the inbox of one whose WEBHOOK trigger was removed keeps its events and dead letters, and nothing drains them any more.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "server_id of the analytic"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ stats, events, deadLetters }"
+          },
+          "501": {
+            "description": "The analysis module has no webhook inbox"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/inbox/dead/{eventId}/retry": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Ask the organ to run a dead letter again",
+        "description": "Only the organ writes the inbox: the retry is recorded on the dead letter, and the organ puts the event back in the inbox, its attempts at 0, at its next look (within its sync period), then runs it. Until then GET …/inbox shows the letter with \"request\". While the inbox is full the request waits. Use it once the cause of the failure is fixed.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "eventId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Asked: { data: { eventId, requested: \"retry\" } }"
+          },
+          "404": {
+            "description": "No such dead letter (any more)"
+          },
+          "409": {
+            "description": "The analytic has no WEBHOOK trigger, so no organ reads its inbox"
+          },
+          "501": {
+            "description": "The analysis module cannot hand a dead letter to the organ (update it)"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/inbox/dead/{eventId}": {
+      "delete": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Ask the organ to set a dead letter aside for good",
+        "description": "Only the organ writes the inbox: the discard is recorded on the dead letter, and the organ empties its slot at its next look (within its sync period). The event is never run (its cause will not be fixed, or it was handled by hand). Until then GET …/inbox shows the letter with \"request\".\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "eventId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Asked: { data: { eventId, requested: \"discard\" } }"
+          },
+          "404": {
+            "description": "No such dead letter (any more)"
+          },
+          "409": {
+            "description": "The analytic has no WEBHOOK trigger, so no organ reads its inbox"
+          },
+          "501": {
+            "description": "The analysis module cannot hand a dead letter to the organ (update it)"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/migration-check": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "readOnly"
+            ]
+          }
+        ],
+        "summary": "The stored analytics a save would now refuse, with the fixes proposed",
+        "description": "Reads every analytic of the analysis contexts (or of one context) as GET /analytics/{analyticId} gives it, and checks it as a save would. For each analytic, \"verdict\" is ok (a save accepts it), fixable (the fixes proposed make it pass), manual (some errors need a person: remainingErrors) or unreadable. A fix has an \"effect\": none (the analytic runs exactly as before) or check (the block may now receive something else). \"fixedConfig\" is the config with the fixes applied. Nothing is written.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "contextId",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "server_id of one analysis context to check (default all)"
+            }
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "language of the fix descriptions, \"fr\" or \"en\" (default \"en\")"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ moduleVersion, checkedAt, counts: { ok, fixable, manual, unreadable }, analytics: [...] } — the refused analytics first"
+          },
+          "400": {
+            "description": "The graph or the context could not be loaded"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/migration-check": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "readOnly"
+            ]
+          }
+        ],
+        "summary": "Whether a save would now refuse this analytic, with the fixes proposed",
+        "description": "The check of GET /analysis/migration-check, for one analytic. Nothing is written.",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "server_id of the analytic"
+            }
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "language of the fix descriptions, \"fr\" or \"en\" (default \"en\")"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ analysisId, analysisName, contextName, active, verdict, errors, fixes, remainingErrors, fixedConfig? }"
+          },
+          "400": {
+            "description": "The analytic could not be loaded"
+          }
+        }
+      }
+    },
+    "/api/v1/BIM/getBimObjectsProperties": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": [
+              "readOnly"
+            ]
+          }
+        ],
+        "summary": "Read the BIM properties of objects from their model file",
+        "description": "Returns the properties the model file holds for BIM objects - the ones the viewer shows in its properties panel - without loading the model in a viewer. They are read from the property database of the `.svf` of the current version of each BIM file.\n\nThe objects can be given two ways, together or not :\n\n * `serverIds` - dynamic IDs of `BIMObject` nodes; their BIM file and dbId are taken from the\n   node;\n\n * `bimObjects` - per BIM file, the dbIds as the viewer knows them. `bimFileId` accepts\n   either the dynamic ID or the static ID of the BIM file.\n\n\nThe answer holds one entry per BIM file. A dbId absent from the model is listed in that entry's `notFound`; a server ID that is not a readable `BIMObject` is listed in `serverIdsNotFound`; a BIM file that is unknown or whose model cannot be read has an `error` and all its dbIds in `notFound`.\n\nBy default the properties of the object's type (`__instanceof__`, as Revit families and types) are merged in, the object's own value winning, and the hidden and internal attributes are left out.\n\nThe parsed property databases are kept in memory, the last `BIM_PROPERTY_DB_CACHE_SIZE` (default 5) of them, so the first request on a model is the slow one.",
+        "tags": [
+          "BIM"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "serverIds": {
+                    "description": "Dynamic IDs of BIMObject nodes.",
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "bimObjects": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "bimFileId",
+                        "dbids"
+                      ],
+                      "properties": {
+                        "bimFileId": {
+                          "description": "Dynamic ID or static ID of the BIM file.",
+                          "oneOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "dbids": {
+                          "description": "The dbIds as the viewer knows them.",
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "inherit": {
+                    "description": "Merge in the properties of the object's type. Default true.",
+                    "type": "boolean"
+                  },
+                  "includeHidden": {
+                    "description": "Keep the hidden and internal (`__...__`) attributes. Default false.",
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "serverIds": [
+                  123456
+                ],
+                "bimObjects": [
+                  {
+                    "bimFileId": "SpinalNode-1d2e3f4a-0000-0000-0000-000000000000-18a1b2c3d4e",
+                    "dbids": [
+                      1203,
+                      1204
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The properties, per BIM file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IBimObjectsProperties"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid."
+          },
+          "401": {
+            "description": "No graph found for the profile."
+          },
+          "500": {
+            "description": "The properties could not be read."
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/health": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "readOnly"
+            ]
+          }
+        ],
+        "summary": "The run health of the analytics — which ones fail, are late, or no longer produce anything",
+        "description": "For every analytic of the analysis contexts (or of one context): \"state\" is ok, inactive, or the code of its most serious problem — stuck (a run in progress that never ended), organ-down (the organs that run it stopped), unassigned (no organ is assigned it), failing (its last run is in error), late (a run was due and did not happen), no-trigger, no-work-node, stopped-writing (its runs wrote at each run and no longer do), partial, overlapping (its triggers fire faster than it runs), never-ran. \"problems\" lists them all with the figures behind each (times in epoch ms, durations in ms). \"stats\" are the analytic's run statistics (totals, last run, last success, last failure and its reason, last write, its last runs), \"durations\" their last / average / 95th percentile / max, \"schedule\" the time trigger it is expected by. \"organs\" (top level) are the analysis organs with their sign of life. The most serious first. Nothing is written.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "contextId",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "server_id of one analysis context (default all)"
+            }
+          },
+          {
+            "in": "query",
+            "name": "recent",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "how many of its last runs each analytic comes with (default 30, at most 60, 0 for none)"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ moduleVersion, checkedAt, now, organs, counts: { error, warning, info, ok, inactive }, analytics: [...] }"
+          },
+          "400": {
+            "description": "The graph or the context could not be loaded"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/health": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "readOnly"
+            ]
+          }
+        ],
+        "summary": "The run health of one analytic",
+        "description": "One entry of GET /analysis/health, with the analytic's last 60 runs. Nothing is written.",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "server_id of the analytic"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ analysisId, analysisName, contextName, active, state, severity, problems, triggers, schedule, stats?, durations?, runningSince?, organs?, lastReport? }"
+          },
+          "400": {
+            "description": "The analytic could not be loaded"
+          }
+        }
+      },
+      "delete": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Forget an analytic's run statistics",
+        "description": "Counting starts again at its next run. Its execution reports are kept (DELETE …/reports empties those).",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ reset: whether there were statistics }"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/versions": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "The versions an analytic keeps",
+        "description": "Their summaries, newest first — number, when and how it was saved (create, update, restore, or baseline — what was there before the first tracked save), by whom and with which comment when the client said, how much changed from the version before (counts), whether a canvas layout is attached. \"current\" marks the version the analytic is at. Loads no definition.",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "server_id of the analytic"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ analysisId, revision, max, versions }"
+          },
+          "400": {
+            "description": "The analytic could not be loaded"
+          }
+        }
+      },
+      "delete": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Empty an analytic's version history",
+        "description": "The analytic itself is not changed. Its next save starts a new history (with what is there as its baseline).",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ cleared: number of versions removed }"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/versions/{versionId}/diff": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "What changed between two versions of an analytic",
+        "description": "From the version \"from\" to the version {versionId}. Each is a version id, \"latest\", or \"current\" (the analytic as it is stored now); \"from\" also takes \"previous\" (the version saved just before {versionId}), its default. Gives \"settings\" (name, description, anchor, error policy, concurrency, reports… with before and after), \"triggers\" (added, removed, changed) and \"blocks\" (added, removed, changed, renamed — with the workflow and the containers each block is in, and for a changed one the fields that differ), their \"counts\", and \"identical\". A block renamed is one change, and does not make the blocks that read it show as changed. Nothing is written.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "versionId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ from, to, identical, counts, settings, triggers, blocks }"
+          },
+          "404": {
+            "description": "The analytic keeps no such version (any more), or it has no version before it"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/versions/{versionId}/restore": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Put an analytic back as one of its versions defined it",
+        "description": "The analytic is updated with that version's definition, as PUT …/analytics/{analyticId} would — its status (Active / Inactive) stays as it is now, its execution reports and its versions are kept. The restore is itself a new version (origin \"restore\"), so it can be undone. Refused (400, with the errors) when today's checks no longer accept that definition, or when its anchor node no longer exists: the analytic is then left untouched.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "versionId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "comment": {
+                    "type": "string"
+                  },
+                  "author": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ details (the analytic as GET gives it), version (the new version's summary), restored (the summary of the version put back) }"
+          },
+          "400": {
+            "description": "The version cannot be restored (why)"
+          },
+          "404": {
+            "description": "The analytic keeps no such version (any more)"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/versions/{versionId}": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "A version of an analytic in full",
+        "description": "Its summary, its \"config\" (the definition, as GET …/analytics/{analyticId} gives one, without its status) and the \"layout\" a client attached to it, if any. {versionId} may be \"latest\".",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "versionId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The version"
+          },
+          "404": {
+            "description": "The analytic keeps no such version (any more)"
+          }
+        }
+      },
+      "put": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Annotate a version — a comment, the canvas layout that goes with it",
+        "description": "Sets what the body gives on that version, in place. \"layout\" is the client's own text (the builder sends its canvas layout after a save, so a restore brings the blocks' places and the notes back); the module only stores it. {versionId} may be \"latest\".",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "versionId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "comment": {
+                    "type": "string"
+                  },
+                  "author": {
+                    "type": "string"
+                  },
+                  "layout": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The version's summary"
+          },
+          "400": {
+            "description": "Nothing to set, or a layout too big"
+          },
+          "404": {
+            "description": "The analytic keeps no such version (any more)"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/analytics/{analyticId}/export": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "readOnly"
+            ]
+          }
+        ],
+        "summary": "Export an analytic as a bundle to import in another BOS",
+        "description": "The bundle — { format \"spinal-analysis-export\", version, moduleVersion, exportedAt, analysis, macros, targets } — holds the analytic's config (Inactive, without its id), the macros it calls and those they call, and its targets: its anchor (with the names along its path from a context), the nodes named by a server id in a parameter and the contexts named in parameters. A client that keeps something beside the config (the builder's canvas layout and notes) adds it as \"layout\" before saving the file.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analyticId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "server_id of the analytic"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ data: the bundle }"
+          },
+          "400": {
+            "description": "The analytic could not be loaded"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/import/plan": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": [
+              "readOnly"
+            ]
+          }
+        ],
+        "summary": "Read an export bundle against this BOS, before importing it",
+        "description": "Nothing is created. \"problems\": what keeps the bundle from being imported (not a bundle, a block this module does not know, a config a save refuses). \"warnings\": what to know (another module version, a context this BOS does not have). \"macros\": for each macro of the bundle, missing / same / different here, and what an import does by default (create, reuse, or — different — import under another name). \"targets\": for each target, the nodes of this BOS that match it (\"candidates\", found by the same names and types from a context of the same name) and \"status\" — matched (one answer), ambiguous (several: choose) or missing (none: choose a node). \"contexts\": the contexts of this BOS. A WEBHOOK trigger whose hookId another analytic of this BOS already has is a problem; \"hookIds\" gives it another hookId, and the plan is read with it (the import must be sent the same \"hookIds\").\n",
+        "tags": [
+          "Analysis"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "the bundle, as GET /analysis/analytics/{analyticId}/export gives it, with \"hookIds\" beside its fields when needed; { bundle, hookIds } is read too\n",
+                "properties": {
+                  "hookIds": {
+                    "type": "object",
+                    "description": "hookId of a WEBHOOK trigger in the bundle → the hookId to give it here (the partner's URL changes with it)",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ data: { problems, warnings, analysisName, macros, targets, contexts } }"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/import": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Import an export bundle",
+        "description": "Creates the macros this BOS does not have, then the analytic — Inactive — in the analysis context given. \"targets\" says what each target of the bundle is here, by target key: the server id of a node for an anchor or a node, a context name for a context; a target left out takes the plan's match when there is exactly one. \"macros\" says what to do with a macro this BOS already has under that name with other blocks: \"rename\" (default) imports the bundle's under another name, \"reuse\" calls this BOS's, \"replace\" saves the bundle's over it — for every analytic that calls it. \"hookIds\" gives another hookId to a WEBHOOK trigger whose hookId another analytic of this BOS already has. Refused (400, { errors }) when the plan has problems (a hookId taken among them) or a target has no node, unless \"allowUnresolved\".\n",
+        "tags": [
+          "Analysis"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "bundle"
+                ],
+                "properties": {
+                  "bundle": {
+                    "type": "object",
+                    "description": "the bundle, as GET /analysis/analytics/{analyticId}/export gives it"
+                  },
+                  "contextId": {
+                    "type": "string",
+                    "description": "server_id of the analysis context to import in (or contextName)"
+                  },
+                  "contextName": {
+                    "type": "string",
+                    "description": "name of the analysis context to import in, created when it does not exist"
+                  },
+                  "analysisName": {
+                    "type": "string",
+                    "description": "the name to give the analytic (default the bundle's)"
+                  },
+                  "targets": {
+                    "type": "object",
+                    "description": "target key → server id of the node (anchor, node) or context name (context)"
+                  },
+                  "macros": {
+                    "type": "object",
+                    "description": "macro name → reuse | replace | rename"
+                  },
+                  "hookIds": {
+                    "type": "object",
+                    "description": "hookId of a WEBHOOK trigger in the bundle → the hookId to give it here (the partner's URL changes with it)",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowUnresolved": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ data: { id, name, type, macros: [ { name, importedAs, action } ], targets: [ { key, resolvedTo } ], warnings } }"
+          },
+          "400": {
+            "description": "The import is refused ({ errors })"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/macros": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "readOnly"
+            ]
+          }
+        ],
+        "summary": "The macros of the BOS",
+        "description": "Every macro, as a block to call: its name and description, its inputs ({ name, type, description, required }) and parameters (as a block's: { name, type, description, required, default, options }), the type of its output, whether one of its blocks writes (\"writes\"), the macros it calls (\"uses\"), its server id, when it was last saved and how many blocks it holds. A MACRO block calls one by its name (\"macro\") and wires its inputs by name (\"macroInputs\").\n",
+        "tags": [
+          "Analysis"
+        ],
+        "responses": {
+          "200": {
+            "description": "{ data: [ { id, staticId, name, description, inputs, parameters, outputType, writes, uses, lastUpdate, blockCount } ] }"
+          },
+          "400": {
+            "description": "The graph could not be loaded"
+          }
+        }
+      },
+      "post": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Create a macro",
+        "description": "Creates a macro from its config { name, description, outputRef, blocks }. Its inputs are its top-level MACRO_INPUT blocks and its parameters its MACRO_PARAMETER blocks; \"outputRef\" names the block whose output is the macro's (optional when one block only is used by no other). Refused (400, { errors }) when a save refuses its blocks, when the name is taken, or when it would end up calling itself.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "blocks"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "outputRef": {
+                    "type": "string"
+                  },
+                  "blocks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ data: the macro, as GET /analysis/macros lists it }"
+          },
+          "400": {
+            "description": "The macro is refused ({ errors })"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/macros/validate": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": [
+              "readOnly"
+            ]
+          }
+        ],
+        "summary": "Check a macro that is not created",
+        "description": "What POST /analysis/macros would refuse for this config, without creating anything.",
+        "tags": [
+          "Analysis"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ data: { errors: [...] } } — an empty list when it would be created"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/macros/{macroId}": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": [
+              "readOnly"
+            ]
+          }
+        ],
+        "summary": "A macro, with its blocks and who calls it",
+        "description": "The macro as GET /analysis/macros lists it, plus \"config\" — { name, description, outputRef, blocks }, what PUT takes — and \"usage\": the analyses and the macros whose blocks call it.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "macroId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "server id of the macro, or its name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ data: { ...macro, config, usage: { analyses: [...], macros: [...] } } }"
+          },
+          "404": {
+            "description": "No such macro"
+          }
+        }
+      },
+      "put": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Save a macro again",
+        "description": "Replaces the macro's blocks, description and name (the blocks that call it follow a new name). Every block that calls it runs the new blocks at its next run. Refused (400, { errors }) when a save refuses the config. The calls the change breaks do not refuse it: POST …/check lists them before.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "macroId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "server id of the macro, or its name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ data: the macro, as GET /analysis/macros lists it }"
+          },
+          "400": {
+            "description": "The macro is refused ({ errors })"
+          },
+          "404": {
+            "description": "No such macro"
+          }
+        }
+      },
+      "delete": {
+        "security": [
+          {
+            "bearerAuth": [
+              "write"
+            ]
+          }
+        ],
+        "summary": "Delete a macro",
+        "description": "Refused (409, { message, usage }) while blocks call it, unless \"force=true\": the blocks that call it then fail at their next run, saying the macro no longer exists.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "macroId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "server id of the macro, or its name"
+            }
+          },
+          {
+            "in": "query",
+            "name": "force",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "true to delete a macro that is still called"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ data: { deleted: true } }"
+          },
+          "404": {
+            "description": "No such macro"
+          },
+          "409": {
+            "description": "The macro is called ({ message, usage })"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/macros/{macroId}/check": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": [
+              "readOnly"
+            ]
+          }
+        ],
+        "summary": "What saving this config over the macro would do",
+        "description": "Nothing is saved. \"errors\": what PUT would refuse. \"broken\": the analyses and macros that call the macro and that the change would break, each with what a save of it would then refuse (an input the macro now requires that the call does not wire, a link whose type no longer fits…). \"callers\": how many call it.\n",
+        "tags": [
+          "Analysis"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "macroId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "server id of the macro, or its name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ data: { errors, signature?, broken: [ { analysisId?, analysisName?, contextName?, macroName?, active?, problems } ], callers } }"
+          },
+          "404": {
+            "description": "No such macro"
           }
         }
       }

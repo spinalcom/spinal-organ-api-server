@@ -308,6 +308,7 @@ module.exports = [
   "../src/routes/analysis/global/getAnalyticOptions.ts",
   "../src/routes/analysis/global/getInputTypes.ts",
   "../src/routes/analysis/global/getTriggerTypes.ts",
+  "../src/routes/analysis/global/getSecrets.ts",
   "../src/routes/analysis/organs/manageOrganAssignments.ts",
   "../src/routes/analytics/roomResume.ts",
   "../src/routes/command/commandMultiple.ts",
@@ -469,5 +470,16 @@ module.exports = [
   "../src/routes/v2/openApiCompo/schemas/INodeParentAttachment.ts",
   "../src/routes/v2/openApiCompo/schemas/IPatchNode.ts",
   "../src/routes/v2/openApiCompo/schemas/props/INodeItemInfoPropVirtual.ts",
-  "../src/routes/analysis/analytics/replayAnalytic.ts"
+  "../src/routes/analysis/analytics/replayAnalytic.ts",
+  "../src/routes/analysis/analytics/reportsAnalytic.ts",
+  "../src/routes/analysis/analytics/inboxAnalytic.ts",
+  "../src/routes/analysis/global/migrationCheck.ts",
+  "../src/routes/BIM/bimFileSource.ts",
+  "../src/routes/BIM/getBimObjectsProperties.ts",
+  "../src/routes/BIM/svfPropertyDb.ts",
+  "../src/routes/analysis/global/healthCheck.ts",
+  "../src/routes/analysis/analytics/versionNote.ts",
+  "../src/routes/analysis/analytics/versionsAnalytic.ts",
+  "../src/routes/analysis/analytics/exportImportAnalytic.ts",
+  "../src/routes/analysis/macros/macros.ts"
 ]

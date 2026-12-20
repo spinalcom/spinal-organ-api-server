@@ -1,0 +1,41 @@
+# Copy to .env. Format : VALUE # role | values | default
+
+# Hub
+SPINAL_USER_ID=XXX                    # REQUIRED | hub user id
+SPINAL_PASSWORD="XXXXXXXXXXX"         # REQUIRED | hub user password
+SPINALHUB_IP=127.0.0.1                # REQUIRED | hub ip or hostname
+SPINALHUB_PORT=XXXXX                  # REQUIRED | hub port
+SPINALHUB_PROTOCOL="http"             # http | https | default http
+SPINAL_DTWIN_PATH="/__users__/admin/XXXXXXXX" # REQUIRED | digital twin path in the hub
+# NODE_TLS_REJECT_UNAUTHORIZED=0      # 0 = accept self-signed hub certificates | default checked
+
+# Server
+REQUESTS_PORT="XXXX"                  # REQUIRED | listening port
+LOG_BODY=0                            # 1 | true | yes = log request bodies | default off
+MULTIPLE_ROUTE_IDS_LIMIT=1000         # max ids per multiple route | default 1000
+MULTIPLE_TIMESERIES_IDS_LIMIT=1000    # max ids per multiple timeseries route | default 1000
+# WRITE_SWAGGER_START=true            # debug : write swagger-spec.json at start
+
+# Monitoring
+ORGAN_NAME="xxxxxxxxxx"               # organ name, e.g. ClientName-Api-Server (ports added automatically)
+ORGAN_TYPE="api-server"               # keep as is
+# DISABLE_MONITORING="true"           # 1 | true | yes = don't register on the monitoring platform | default registered
+ENABLE_MONITORING_API=""              # 1 | true = enable agent_monitoring routes | default off
+MONITORING_AGENT_CONFIG_PATH=""       # hub path | default /etc/Organs/Monitoring/DEFAULT_VM_MONITORING_CONFIG
+
+# Preloading and PM2
+PRELOAD_SCRIPT="1"                    # 1 = preload (preload_config.js), how depends on the startup role | default off
+PM2_INSTANCES=1                       # number | max | default 1 (update after pm2 scale)
+FAST_START_INSTANCES=1                # instances that listen right away, without preloading | default 1
+# STARTUP_ROLE=fast                   # fast | preload, without PM2 (Docker), overrides the PM2 index | default unset
+SNAPSHOT_AFTER_PRELOAD=1              # 0 = don't write the node snapshot after preloading | default 1
+SNAPSHOT_FILE="snapshots/nodes.json"  # default snapshots/nodes.json
+PRELOAD_IDLE_DELAY=2000               # ms idle before loading a snapshot batch | default 2000
+PRELOAD_BATCH_SIZE=20                 # nodes per batch | default 20
+PRELOAD_BATCH_DELAY=50                # ms between batches | default 50
+
+# BIM files
+# BIM_FILE_LOCAL_PATH="../../nerve-center/memory/viewerForgeFiles" # serve from disk, fallback to hub proxy | default proxy only
+BIM_FILE_CACHE_MAXAGE=31536000        # cache max-age in s, 0 = no cache | default 0
+# BIM_FILE_CACHE_IMMUTABLE=1          # 0 = drop `immutable` | default 1
+# BIM_PROPERTY_DB_CACHE_SIZE=5        # models whose parsed properties stay in memory | default 5

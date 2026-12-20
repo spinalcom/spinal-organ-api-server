@@ -28,8 +28,10 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getSnapshotFilePath = getSnapshotFilePath;
 exports.writeNodeSnapshot = writeNodeSnapshot;
+exports.takeNodeSnapshot = takeNodeSnapshot;
 exports.readNodeSnapshot = readNodeSnapshot;
 const fs_1 = require("fs");
+const os_1 = require("os");
 const path_1 = require("path");
 const spinal_core_connectorjs_1 = require("spinal-core-connectorjs");
 const spinal_model_graph_1 = require("spinal-model-graph");
@@ -88,7 +90,9 @@ function forEachLoadedModel(callback) {
 async function writeNodeSnapshot() {
     const startedAt = Date.now();
     const filePath = getSnapshotFilePath();
-    const tmpPath = `${filePath}.tmp`;
+    // one temporary file per process : the instances of a cluster, or the
+    // containers sharing a snapshot volume (all pid 1), may write it at once
+    const tmpPath = `${filePath}.${(0, os_1.hostname)()}-${process.pid}.tmp`;
     // Collect the ids in one synchronous walk : the FileSystem keeps loading
     // objects while we write the file.
     const serverIds = [];
@@ -132,6 +136,27 @@ async function writeNodeSnapshot() {
     }
     await fs_1.promises.rename(tmpPath, filePath);
     return { ...meta, file: filePath, durationMs: Date.now() - startedAt };
+}
+/** a snapshot walks the whole FileSystem, only run one at a time */
+let snapshotRunning = false;
+/**
+ * Writes the node snapshot unless one is already being written by this
+ * process, in which case it resolves to null. Shared by the route and the
+ * automatic snapshot taken after the preloading script.
+ *
+ * @export
+ * @return {*}  {(Promise<ISnapshotResult | null>)}
+ */
+async function takeNodeSnapshot() {
+    if (snapshotRunning)
+        return null;
+    snapshotRunning = true;
+    try {
+        return await writeNodeSnapshot();
+    }
+    finally {
+        snapshotRunning = false;
+    }
 }
 /**
  * Reads the snapshot file back. Returns null when there is none, so that a
