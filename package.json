@@ -74,6 +74,6 @@
     "spinal-agent-monitoring": "spinal-agent-monitoring"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=20.19"
   }
 }
