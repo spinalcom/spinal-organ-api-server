@@ -37,7 +37,7 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
   /** The macro a request names, in the graph of the caller's profile. */
   const findMacro = async (req: express.Request) => {
     const graph = await spinalAPIMiddleware.getProfileGraph(getProfileId(req));
-    const macroNode: SpinalNode<any> | undefined = await spinalAnalysisMacroService.findMacroNode(graph as any, req.params.macroId) as any;
+    const macroNode: SpinalNode<any> | undefined = await spinalAnalysisMacroService.findMacroNode(graph as any, req.params.macroId as string) as any;
     if (!macroNode) throw { code: 404, message: `No macro "${req.params.macroId}"` };
     return { graph, macroNode };
   };

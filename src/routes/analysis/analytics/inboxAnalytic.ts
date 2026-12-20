@@ -77,8 +77,8 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
     if (!service.requestDeadLetter) {
       return res.status(501).send(`The analysis module ${analysisModule.VERSION ?? ''} cannot hand a dead letter to the organ: update it`);
     }
-    const eventId = req.params.eventId;
-    const analysisNode = await load(req, req.params.analyticId);
+    const eventId = req.params.eventId as string;
+    const analysisNode = await load(req, req.params.analyticId as string);
     if (!(await hasWebhook(analysisNode))) return res.status(409).send('no WEBHOOK trigger: no organ reads this inbox');
     if ((await service.requestDeadLetter(analysisNode, eventId, action)) === 'missing') {
       return res.status(404).send(`No dead letter "${eventId}" for this analytic`);
@@ -120,7 +120,7 @@ module.exports = function (logger: any, app: express.Express, spinalAPIMiddlewar
     try {
       const service = withInbox(res);
       if (!service) return;
-      const analysisNode = await load(req, req.params.analyticId);
+      const analysisNode = await load(req, req.params.analyticId as string);
       const [stats, events, dead] = await Promise.all([
         service.stats(analysisNode),
         service.list(analysisNode),
