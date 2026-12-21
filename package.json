@@ -71,7 +71,7 @@
     "spinal-env-viewer-plugin-nomenclature-service": "spinal-env-viewer-plugin-nomenclature-service",
     "spinal-env-viewer-task-service": "spinal-env-viewer-task-service",
     "spinal-lib-forgefile": "spinal-lib-forgefile",
-    "spinal-lib-organ-monitoring": "spinal-lib-organ-monitoring",
+    "spinal-lib-organ-monitoring": "spinal-lib-organ-monitoring#9dbdc7858f1c4c508bf521e2820cdc5f1e68b6c1",
     "spinal-model-graph": "spinal-model-graph",
     "spinal-model-timeseries": "spinal-model-timeseries#faa5211a15177cf1ec3068badb51fe3333a3c3f9",
     "spinal-organ-api-pubsub": "spinal-organ-api-pubsub",
