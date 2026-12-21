@@ -61,7 +61,7 @@
     "tsconfig-paths": "^3.10.1"
   },
   "spinalDependencies": {
-    "spinal-core-connectorjs": "spinal-core-connectorjs",
+    "spinal-core-connectorjs": "spinal-core-connectorjs#a3ff78bd306f2786cacb10383009367ac5543bb8",
     "spinal-core-connectorjs_type": "spinal-core-connectorjs_type",
     "spinal-env-viewer-graph-service": "Spinal-Graph-Service",
     "spinal-env-viewer-plugin-control-endpoint-service": "spinal-env-viewer-plugin-control-endpoint-service",
@@ -73,10 +73,13 @@
     "spinal-lib-forgefile": "spinal-lib-forgefile",
     "spinal-lib-organ-monitoring": "spinal-lib-organ-monitoring",
     "spinal-model-graph": "spinal-model-graph",
-    "spinal-model-timeseries": "spinal-model-timeseries",
+    "spinal-model-timeseries": "spinal-model-timeseries#faa5211a15177cf1ec3068badb51fe3333a3c3f9",
     "spinal-organ-api-pubsub": "spinal-organ-api-pubsub",
     "spinal-organ-network_sample": "spinal-organ-network_sample",
     "spinal-service-ticket": "spinal-service-ticket",
     "spinal-service-user": "spinal-service-user"
+  },
+  "engines": {
+    "node": ">=20.19"
   }
 }
