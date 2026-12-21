@@ -178,10 +178,15 @@ async function getFloorInventory(
     const rooms = await floor.getChildren("hasGeographicRoom");
 
     if (groupContext.getType().get() === 'geographicRoomGroupContext') {
-        return await classifyItemsByGroup(rooms, groupContext, reqInfo, mapAdditionalInfo);
+        const roomGroups = await groupsOfItemsOnHub(spinalAPIMiddleware, groupContext, reqInfo);
+        return await classifyItemsByGroup(rooms, groupContext, reqInfo, mapAdditionalInfo, roomGroups);
     }
 
     reqInfo.includeArea = false; // safety check , area is only relevant for rooms
+
+    // the hub's graph search when it has one: a few requests, not one per room and several per item
+    const onHub = await floorItemsOnHub(spinalAPIMiddleware, rooms, groupContext, reqInfo, mapAdditionalInfo);
+    if (onHub) return onHub;
 
 
 
@@ -220,12 +225,22 @@ async function cleanEmptyParentRelations(node: SpinalNode<any>) {
     console.log("** Done **")
 }
 
-async function classifyItemsByGroup(itemList: SpinalNode<any>[], groupContext: SpinalNode<any>, reqInfo: any, mapAdditionalInfo) {
+// groupsOfItem (graph search, groupsOfItemsOnHub): the groups of the category (and of reqInfo.groups / groupIds) that
+// list each item, by item server id. Without it each item's groups are read from its parents, one item after the other
+async function classifyItemsByGroup(itemList: SpinalNode<any>[], groupContext: SpinalNode<any>, reqInfo: any, mapAdditionalInfo, groupsOfItem?: Map<number, SpinalNode<any>[]>) {
     const groupIds = parseOptionalIds(reqInfo.groupIds);
     const categoryId = parseOptionalId(reqInfo.categoryId);
     const res = [];
     const assignedItemIds = new Set<number>();
     for (const item of itemList) {
+        if (groupsOfItem) {
+            // the graph search: the groups of the category listing this item, already filtered
+            for (const parentGroup of groupsOfItem.get(item._server_id) ?? []) {
+                await addItemToGroup(res, parentGroup, item, reqInfo, mapAdditionalInfo);
+                assignedItemIds.add(item._server_id);
+            }
+            continue;
+        }
         let parentGroups = groupContext.getType().get() === 'geographicRoomGroupContext' ? await item.getParentsInContext(groupContext, "groupHasgeographicRoom") : await item.getParentsInContext(groupContext, "groupHasBIMObject");
         if (groupIds && groupIds.length > 0) {
             parentGroups = parentGroups.filter(e => groupIds.includes(e._server_id));
@@ -288,6 +303,109 @@ async function classifyItemsByGroup(itemList: SpinalNode<any>[], groupContext: S
     }
 
     return res;
+}
+
+// the entry of the group in res (made at its first item), the item added to it: what the walk of
+// classifyItemsByGroup does for each group of an item
+async function addItemToGroup(res: any[], parentGroup: SpinalNode<any>, item: SpinalNode<any>, reqInfo: any, mapAdditionalInfo) {
+    if (!res.find(e => e.name === parentGroup.getName().get())) {
+        res.push({
+            name: parentGroup.getName().get(),
+            dynamicId: parentGroup._server_id,
+            type: parentGroup.getType().get(),
+            color: parentGroup.info.color?.get(),
+            icon: parentGroup.info.icon?.get(),
+            groupItems: []
+        })
+    }
+    const group = res.find(e => e.name === parentGroup.getName().get());
+    const additionalInfo = mapAdditionalInfo.get(item._server_id);
+    const position = reqInfo.includePosition ? await getCoordinate(item) : undefined;
+    const area = reqInfo.includeArea ? await getArea(item) : undefined;
+    group.groupItems.push({
+        ...getDetail(item, reqInfo),
+        ...additionalInfo,
+        position,
+        area
+    });
+}
+
+// Graph search on the hub (SpinalHub 4.6.6 alpha and later with spinal-core-connectorjs 2.8+, FileSystem.find_nodes):
+// the server ids of the children of each root under one relation, all the searches sent at once. Undefined when the
+// connector or the hub has no graph search (GraphSearchError 'unsupported'), refuses it, or a search was cut by the
+// limit or the budget of the hub: the caller walks as before.
+async function childIdsOnHub(spinalAPIMiddleware: ISpinalAPIMiddleware, roots: SpinalNode<any>[], relation: string): Promise<number[][] | undefined> {
+    const conn: any = spinalAPIMiddleware.conn;
+    if (!conn || typeof conn.find_nodes !== 'function') return undefined;
+    try {
+        const found: { ids: number[]; truncated: boolean }[] = await Promise.all(
+            roots.map((root) => conn.find_nodes(root, { relations: [relation], maxDepth: 1, limit: 100000 }))
+        );
+        if (found.some((r) => r.truncated)) return undefined;
+        // the root itself is at depth 0
+        return found.map((r, i) => r.ids.filter((id) => id !== roots[i]._server_id));
+    } catch (e) {
+        return undefined;
+    }
+}
+
+// The groups listing each item (by its server id), for the category and the groups of reqInfo, through the graph
+// search: one search per group, all sent at once, in place of the parents of each item read one after the other.
+// Read from the groups' lists: a parent link an item kept to a group that no longer lists it (which the walk followed)
+// is not followed. Undefined: no graph search, the caller walks.
+async function groupsOfItemsOnHub(spinalAPIMiddleware: ISpinalAPIMiddleware, groupContext: SpinalNode<any>, reqInfo: any): Promise<Map<number, SpinalNode<any>[]> | undefined> {
+    const conn: any = spinalAPIMiddleware.conn;
+    if (!conn || typeof conn.find_nodes !== 'function') return undefined;
+    const groupIds = parseOptionalIds(reqInfo.groupIds);
+    const categoryId = parseOptionalId(reqInfo.categoryId);
+    const relation = groupContext.getType().get() === 'geographicRoomGroupContext' ? "groupHasgeographicRoom" : "groupHasBIMObject";
+    // the categories the walk matches (by id, else by name; neither given: none, as the walk)
+    const categories = (await groupContext.getChildren("hasCategory")).filter(e => categoryId !== undefined
+        ? e._server_id === categoryId
+        : e.getName().get() === reqInfo.category);
+    const groupsOfItem = new Map<number, SpinalNode<any>[]>();
+    for (const category of categories) {
+        let groups: SpinalNode<any>[] = await category.getChildren("hasGroup");
+        if (groupIds && groupIds.length > 0) {
+            groups = groups.filter(e => groupIds.includes(e._server_id));
+        } else if (reqInfo.groups && reqInfo.groups.length > 0) {
+            groups = groups.filter(e => reqInfo.groups.includes(e.getName().get()));
+        }
+        const items = await childIdsOnHub(spinalAPIMiddleware, groups, relation);
+        if (!items) return undefined;
+        items.forEach((ids, i) => {
+            for (const id of ids) {
+                const list = groupsOfItem.get(id) ?? [];
+                if (!list.includes(groups[i])) list.push(groups[i]);
+                groupsOfItem.set(id, list);
+            }
+        });
+    }
+    return groupsOfItem;
+}
+
+// getFloorInventory for a BIMObject group context through the graph search: the items of each room and the groups
+// listing them in a few requests, only the items that land in a group (or all of them with includeUnassignedItems)
+// loaded. Same groups and items as the walk, in the order of the rooms. Undefined: no graph search, the caller walks.
+async function floorItemsOnHub(spinalAPIMiddleware: ISpinalAPIMiddleware, rooms: SpinalNode<any>[], groupContext: SpinalNode<any>, reqInfo: any, mapAdditionalInfo) {
+    const conn: any = spinalAPIMiddleware.conn;
+    const perRoom = await childIdsOnHub(spinalAPIMiddleware, rooms, "hasBimObject");
+    if (!perRoom) return undefined;
+    const groupsOfItem = await groupsOfItemsOnHub(spinalAPIMiddleware, groupContext, reqInfo);
+    if (!groupsOfItem) return undefined;
+    const ids: number[] = [];
+    perRoom.forEach((roomItems, i) => {
+        for (const id of roomItems) {
+            mapAdditionalInfo.set(id, { room: { dynamicId: rooms[i]._server_id, name: rooms[i].getName().get() } });
+            ids.push(id);
+        }
+    });
+    const wanted = [...new Set(ids.filter((id) => reqInfo.includeUnassignedItems || groupsOfItem.has(id)))];
+    const loaded: (SpinalNode<any> | undefined)[] = await conn.load_ptrs(wanted);
+    const byId = new Map<number, SpinalNode<any>>();
+    wanted.forEach((id, i) => { if (loaded[i]) byId.set(id, loaded[i]); });
+    const itemList = ids.map((id) => byId.get(id)).filter((n): n is SpinalNode<any> => n !== undefined);
+    return await classifyItemsByGroup(itemList, groupContext, reqInfo, mapAdditionalInfo, groupsOfItem);
 }
 
 async function getCoordinate(equipment: SpinalNode<any>) {
