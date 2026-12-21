@@ -32,6 +32,7 @@ import { getNodeData } from '../../../../utilities/v2/node/getNodeData';
 import { parseInfoQuery } from '../../../../utilities/v2/requestParse/parseInfoQuery';
 import { sendResponseError } from '../../../../utilities/v2/errorHandler/sendResponseError';
 import {
+  FLOOR_RELATION,
   ROOM_RELATION,
   ROOM_TYPE,
   FLOOR_TYPE,
@@ -44,6 +45,7 @@ import { getBuildingNode } from '../../../../utilities/v2/geographicContext/getB
 import { getRoomInContextIterable } from '../../../../utilities/v2/geographicContext/getRoomInContextIterable';
 import { createErrorMsgItem } from '../../../../utilities/v2/errorHandler/createErrorMsgItem';
 import { EApiErrorType } from '../../../../utilities/v2/errorHandler/EApiErrorType';
+import { hubNodeQuery } from '../../../../utilities/v2/node/hubNodeQuery';
 
 module.exports = function (
   logger: any,
@@ -168,6 +170,27 @@ module.exports = function (
               EApiErrorType.ERROR_DATABASE,
               'No building found in database'
             );
+          }
+          // the hub reads the rooms of the floors of the building, filters and pages them and gives their items
+          const items = await hubNodeQuery(
+            spinalAPIMiddleware,
+            building,
+            {
+              context: geographicContext,
+              relations: [FLOOR_RELATION, ROOM_RELATION],
+              minDepth: 2,
+              maxDepth: 2,
+            },
+            {
+              info: req.query.info,
+              attributes,
+              addAttributesModificationDate,
+              filter: req.query.filter,
+              offset,
+            }
+          );
+          if (items) {
+            return res.status(200).json({ data: items, offset, total: undefined });
           }
           roomFound = getRoomInContextIterable(geographicContext, building);
         }

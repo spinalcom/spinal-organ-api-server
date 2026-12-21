@@ -36,6 +36,8 @@ import {
   FLOOR_TYPE,
   EQUIPMENT_TYPE,
   EQUIPMENT_RELATION,
+  FLOOR_RELATION,
+  ROOM_RELATION,
   REFERENCE_ROOM_RELATION,
   REFERENCE_RELATION,
 } from 'spinal-env-viewer-context-geographic-service';
@@ -50,6 +52,7 @@ import { getBuildingNode } from '../../../../utilities/v2/geographicContext/getB
 import { createErrorMsgItem } from '../../../../utilities/v2/errorHandler/createErrorMsgItem';
 import { EApiErrorType } from '../../../../utilities/v2/errorHandler/EApiErrorType';
 import { getEquipmentInContextIterable } from '../../../../utilities/v2/geographicContext/getEquipmentInContextIterable';
+import { hubNodeQuery } from '../../../../utilities/v2/node/hubNodeQuery';
 
 module.exports = function (
   logger: any,
@@ -216,6 +219,30 @@ module.exports = function (
               EApiErrorType.ERROR_DATABASE,
               'No building found in database'
             );
+          }
+          // the BIM objects of the rooms: read, filtered and paged by the hub (the references: the API's own code)
+          const items =
+            bimObjectType === 'bimobject'
+              ? await hubNodeQuery(
+                  spinalAPIMiddleware,
+                  building,
+                  {
+                    context: geographicContext,
+                    relations: [FLOOR_RELATION, ROOM_RELATION, EQUIPMENT_RELATION],
+                    minDepth: 3,
+                    maxDepth: 3,
+                  },
+                  {
+                    info: req.query.info,
+                    attributes,
+                    addAttributesModificationDate,
+                    filter: req.query.filter,
+                    offset,
+                  }
+                )
+              : undefined;
+          if (items) {
+            return res.status(200).json({ data: items, offset, total: undefined });
           }
           foundNodes = getEquipmentInContextIterable(
             geographicContext,
