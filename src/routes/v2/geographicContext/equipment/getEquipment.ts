@@ -52,7 +52,11 @@ import { getBuildingNode } from '../../../../utilities/v2/geographicContext/getB
 import { createErrorMsgItem } from '../../../../utilities/v2/errorHandler/createErrorMsgItem';
 import { EApiErrorType } from '../../../../utilities/v2/errorHandler/EApiErrorType';
 import { getEquipmentInContextIterable } from '../../../../utilities/v2/geographicContext/getEquipmentInContextIterable';
-import { hubNodeQuery } from '../../../../utilities/v2/node/hubNodeQuery';
+import {
+  hubNodeChildrenFromParent,
+  hubNodeQuery,
+} from '../../../../utilities/v2/node/hubNodeQuery';
+import { loadAndValidateNode } from '../../../../utilities/loadAndValidateNode';
 
 module.exports = function (
   logger: any,
@@ -196,18 +200,37 @@ module.exports = function (
               'No valid relation found for the given bimObjectType'
             );
 
+          const relations = [
+            relationObj,
+            {
+              relationName: `groupHas${EQUIPMENT_TYPE}`,
+              parentType: `${EQUIPMENT_TYPE}Group`,
+            },
+          ];
+          // the equipments of a room, a floor or a group read, filtered and paged by the hub: one per link, as the
+          // API's own code lists them
+          const hub = await hubNodeChildrenFromParent(
+            spinalAPIMiddleware,
+            await loadAndValidateNode(spinalAPIMiddleware, parentDynamicId, profileId),
+            EQUIPMENT_TYPE,
+            relations,
+            {
+              info: req.query.info,
+              attributes,
+              addAttributesModificationDate,
+              filter: req.query.filter,
+              offset,
+            }
+          );
+          if (hub) {
+            return res.status(200).json({ data: hub.items, offset, total: hub.total });
+          }
           const nodes = await getNodeChildrenFromParentDynId(
             spinalAPIMiddleware,
             parentDynamicId,
             profileId,
             EQUIPMENT_TYPE,
-            [
-              relationObj,
-              {
-                relationName: `groupHas${EQUIPMENT_TYPE}`,
-                parentType: `${EQUIPMENT_TYPE}Group`,
-              },
-            ]
+            relations
           );
           foundNodes = nodes.map((node) => ({
             node,

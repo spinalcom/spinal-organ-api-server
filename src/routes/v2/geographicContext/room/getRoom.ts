@@ -45,7 +45,11 @@ import { getBuildingNode } from '../../../../utilities/v2/geographicContext/getB
 import { getRoomInContextIterable } from '../../../../utilities/v2/geographicContext/getRoomInContextIterable';
 import { createErrorMsgItem } from '../../../../utilities/v2/errorHandler/createErrorMsgItem';
 import { EApiErrorType } from '../../../../utilities/v2/errorHandler/EApiErrorType';
-import { hubNodeQuery } from '../../../../utilities/v2/node/hubNodeQuery';
+import {
+  hubNodeChildrenFromParent,
+  hubNodeQuery,
+} from '../../../../utilities/v2/node/hubNodeQuery';
+import { loadAndValidateNode } from '../../../../utilities/loadAndValidateNode';
 
 module.exports = function (
   logger: any,
@@ -143,22 +147,41 @@ module.exports = function (
           | Iterable<{ node: SpinalNode; parentId: number }>
           | AsyncIterable<{ node: SpinalNode; parentId: number }>;
         if (parentDynamicId) {
+          const relations = [
+            {
+              relationName: ROOM_RELATION,
+              parentType: FLOOR_TYPE,
+              context: geographicContext,
+            },
+            {
+              relationName: `groupHas${ROOM_TYPE}`,
+              parentType: `${ROOM_TYPE}Group`,
+            },
+          ];
+          // the rooms of a floor or of a group read, filtered and paged by the hub: a room once per link, as the
+          // API's own code lists them (a group lists its rooms as they are)
+          const hub = await hubNodeChildrenFromParent(
+            spinalAPIMiddleware,
+            await loadAndValidateNode(spinalAPIMiddleware, parentDynamicId, profileId),
+            ROOM_TYPE,
+            relations,
+            {
+              info: req.query.info,
+              attributes,
+              addAttributesModificationDate,
+              filter: req.query.filter,
+              offset,
+            }
+          );
+          if (hub) {
+            return res.status(200).json({ data: hub.items, offset, total: hub.total });
+          }
           const roomNodes = await getNodeChildrenFromParentDynId(
             spinalAPIMiddleware,
             parentDynamicId,
             profileId,
             ROOM_TYPE,
-            [
-              {
-                relationName: ROOM_RELATION,
-                parentType: FLOOR_TYPE,
-                context: geographicContext,
-              },
-              {
-                relationName: `groupHas${ROOM_TYPE}`,
-                parentType: `${ROOM_TYPE}Group`,
-              },
-            ]
+            relations
           );
           roomFound = roomNodes.map((node) => ({
             node,

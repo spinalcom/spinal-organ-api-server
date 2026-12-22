@@ -35,7 +35,7 @@ import { parseElementQuery } from './getNodeElement';
 import { createErrorMsgItem } from '../errorHandler/createErrorMsgItem';
 import { EApiErrorType } from '../errorHandler/EApiErrorType';
 import type { INodeItem } from '../../../routes/v2/openApiCompo/schemas/INodeItem';
-import { hubNodeQuery } from './hubNodeQuery';
+import { hubGroupByRelation, hubNodePage } from './hubNodeQuery';
 
 export const relationsQuerySchema = z.strictObject({
   relationName: z
@@ -184,25 +184,24 @@ export async function listNodeRelations(
       yield entry;
     }
   }
-  if (direction === 'children' && !grouped) {
-    // the children of the node read, filtered and paged by the hub: the relation names of the supported kinds of
-    // the node (loaded, its maps of relations with it), at depth 1. None: a query that matches nothing, the hub still
-    // checks the filter and the fields as the API would
-    const names: string[] = [];
-    for (const type of source.children.keys()) {
-      if (!['PtrLst', 'LstPtr', 'Ref'].includes(type)) continue;
-      if (query.relationType !== undefined && query.relationType !== type) continue;
-      for (const name of source.children.getElement(type).keys()) {
-        if ((!relationNames || relationNames.has(name)) && !names.includes(name))
-          names.push(name);
-      }
-    }
-    const items = await hubNodeQuery(
+  {
+    // read, filtered and paged by the hub: the relations of the supported types (and names) of the node, at depth 1,
+    // its children or its parents; grouped: every link (the API does not deduplicate then) with its relation
+    const relationTypes = ['PtrLst', 'LstPtr', 'Ref'].filter(
+      (type) => query.relationType === undefined || query.relationType === type
+    );
+    const hub = await hubNodePage(
       middleware,
       source,
-      names.length
-        ? { relations: names, minDepth: 1, maxDepth: 1, context }
-        : { minDepth: 1, maxDepth: 0 },
+      {
+        context,
+        relations: relationNames ? [...relationNames] : undefined,
+        relationTypes,
+        minDepth: 1,
+        maxDepth: 1,
+        perParent: grouped || undefined,
+        parents: direction === 'parents' || undefined,
+      },
       {
         info: query.info,
         attributes: query.attributes,
@@ -210,9 +209,20 @@ export async function listNodeRelations(
         element: query.element,
         filter: query.filter,
         offset: query.offset,
-      }
+      },
+      { parent: direction === 'children', relation: grouped }
     );
-    if (items) return { data: items, offset: query.offset, total: items.length };
+    if (hub) {
+      if (!grouped) return { data: hub.items, offset: query.offset, total: hub.items.length };
+      return {
+        ...(direction === 'children'
+          ? { parentDynamicId: nodeId }
+          : { nodeDynamicId: nodeId }),
+        data: hubGroupByRelation(hub.items),
+        offset: query.offset,
+        total: hub.items.length,
+      };
+    }
   }
   const page = await filterNodes(entries(), filters, query.offset);
   const items = await Promise.all(
