@@ -6,6 +6,7 @@ import {
   createSpatialFixture,
   type SpatialFixture,
 } from "./helpers/spatialFixture";
+import { typeOf } from "./helpers/graphLayout";
 
 const register = require("../../src/routes/v2/node/deleteNodeChild");
 const registerByName = require("../../src/routes/v2/node/deleteNodeChildByName");
@@ -37,10 +38,9 @@ describe("DELETE exact child relationship membership", () => {
     )}/children/${childId}`;
 
   it("detaches the child from every supported type with the exact name", async () => {
+    // spinal-model-graph 4: a relation is its name, whatever its type: one type per name
     const { room, equipment } = fixture;
-    await room.addChild(equipment, "hasSensor", "PtrLst");
     await room.addChild(equipment, "hasSensor", "LstPtr");
-    await room.addChild(equipment, "hasSensor", "Ref");
     await room.addChild(equipment, "monitors", "PtrLst");
 
     const response = await request(fixture.app)
@@ -52,18 +52,16 @@ describe("DELETE exact child relationship membership", () => {
         parentDynamicId: room._server_id,
         childDynamicId: equipment._server_id,
         relationName: "hasSensor",
-        relationTypes: ["PtrLst", "LstPtr", "Ref"],
+        relationTypes: [typeOf("LstPtr")],
         status: "detached",
       },
     });
-    for (const type of ["PtrLst", "LstPtr", "Ref"]) {
-      expect(
-        await room.children
-          .getElement(type)
-          .getElement("hasSensor")
-          .getChildren(0, false)
-      ).to.deep.equal([]);
-    }
+    expect(
+      await room.children
+        .getElement(typeOf("LstPtr"))
+        .getElement("hasSensor")
+        .getChildren(0, false)
+    ).to.deep.equal([]);
     expect(await room.getChildren("monitors")).to.deep.equal([equipment]);
 
     const again = await request(fixture.app)
@@ -87,7 +85,7 @@ describe("DELETE exact child relationship membership", () => {
     const exactUpperCase = await request(fixture.app)
       .delete(pathAcrossTypes("HASSENSOR"))
       .expect(200);
-    expect(exactUpperCase.body.data.relationTypes).to.deep.equal(["Ref"]);
+    expect(exactUpperCase.body.data.relationTypes).to.deep.equal([typeOf("Ref")]);
     expect(exactUpperCase.body.data.status).to.equal("detached");
   });
 
@@ -132,8 +130,9 @@ describe("DELETE exact child relationship membership", () => {
     const descendant = fixture.node("Descendant", "sensor");
     await equipment.addChild(descendant, "hasPart", "Ref");
     (await equipment.getElement()).add_attr("code", "S1");
+    // (spinal-model-graph 4: one type per relation name, the other type under another name)
     await room.addChild(equipment, "hasSensor", "PtrLst");
-    await room.addChild(equipment, "hasSensor", "Ref");
+    await room.addChild(equipment, "watches", "Ref");
     await room.addChild(equipment, "monitors", "PtrLst");
     await floor.addChild(equipment, "hasSensor", "PtrLst");
     const info = equipment.info.get();
@@ -146,23 +145,26 @@ describe("DELETE exact child relationship membership", () => {
     ).to.deep.equal([]);
     expect(
       await room.children
-        .getElement("Ref")
-        .getElement("hasSensor")
+        .getElement(typeOf("Ref"))
+        .getElement("watches")
         .getChildren(0, false)
     ).to.deep.equal([equipment]);
     expect(await room.getChildren("monitors")).to.deep.equal([equipment]);
-    expect(await equipment.getParents("hasSensor")).to.have.members([
-      room,
-      floor,
-    ]);
+    expect(await equipment.getParents("hasSensor")).to.have.members([floor]);
+    expect(await equipment.getParents("watches")).to.have.members([room]);
     expect(await equipment.getChildren("hasPart")).to.deep.equal([descendant]);
     const after = equipment.info.get();
     expect(after.directModificationDate).to.be.at.least(
       info.directModificationDate
     );
+    // (spinal-model-graph 4: a direct modification sets the indirect date too; 2.5.x left it)
+    expect(after.indirectModificationDate).to.be.at.least(
+      info.indirectModificationDate
+    );
     expect({
       ...after,
       directModificationDate: info.directModificationDate,
+      indirectModificationDate: info.indirectModificationDate,
     }).to.deep.equal(info);
     expect((await equipment.getElement()).get()).to.deep.equal({ code: "S1" });
   });

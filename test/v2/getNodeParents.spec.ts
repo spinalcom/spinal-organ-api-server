@@ -6,6 +6,7 @@ import {
   createSpatialFixture,
   type SpatialFixture,
 } from "./helpers/spatialFixture";
+import { nativeLayout, typeOf } from "./helpers/graphLayout";
 
 const registrars = [
   require("../../src/routes/v2/node/getNodeParents"),
@@ -48,14 +49,26 @@ describe("v2 direct parents and parent relationships GET", () => {
     expect(grouped.body.nodeDynamicId).to.equal(child._server_id);
     expect(grouped.body).not.to.have.property("parentDynamicId");
     expect(grouped.body.total).to.equal(3);
-    expect(grouped.body.data.LstPtr.hasSensor[0]).to.deep.equal({
+    // (on a converted hub the three occurrences are all PtrLst: hasSensor holds A and B)
+    const occurrences = Object.entries(grouped.body.data).flatMap(
+      ([type, names]: [string, Record<string, { dynamicId: number }[]>]) =>
+        Object.entries(names).flatMap(([name, items]) =>
+          items.map((item) => `${type}/${name}/${item.dynamicId}`)
+        )
+    );
+    expect(occurrences).to.have.members([
+      `${typeOf("LstPtr")}/hasSensor/${a._server_id}`,
+      `${typeOf("PtrLst")}/hasSensor/${b._server_id}`,
+      `${typeOf("Ref")}/monitors/${a._server_id}`,
+    ]);
+    expect(
+      grouped.body.data[typeOf("LstPtr")].hasSensor.find(
+        (item: { dynamicId: number }) => item.dynamicId === a._server_id
+      )
+    ).to.deep.equal({
       dynamicId: a._server_id,
       info: { name: "Room A" },
     });
-    expect(grouped.body.data.PtrLst.hasSensor[0].dynamicId).to.equal(
-      b._server_id
-    );
-    expect(grouped.body.data.Ref.monitors[0].dynamicId).to.equal(a._server_id);
     const flatEnd = await request(fixture.app)
       .get(path("parents"))
       .query({ offset: 2 })
@@ -66,7 +79,7 @@ describe("v2 direct parents and parent relationships GET", () => {
       .query({ offset: 2 })
       .expect(200);
     expect(groupedEnd.body.total).to.equal(1);
-    expect(groupedEnd.body.data.Ref.monitors[0].dynamicId).to.equal(
+    expect(groupedEnd.body.data[typeOf("Ref")].monitors[0].dynamicId).to.equal(
       a._server_id
     );
   });
@@ -92,7 +105,7 @@ describe("v2 direct parents and parent relationships GET", () => {
           .get(path(kind))
           .query({
             relationName: " hasSensor, monitors,hasSensor ",
-            relationType: "Ref",
+            relationType: typeOf("Ref"),
             "filter[info.virtual]": "false",
             info: "false",
             attributes: "Technical/Code",
@@ -104,7 +117,7 @@ describe("v2 direct parents and parent relationships GET", () => {
         const item =
           kind === "parents"
             ? response.body.data[0]
-            : response.body.data.Ref.hasSensor[0];
+            : response.body.data[typeOf("Ref")].hasSensor[0];
         expect(item.dynamicId).to.equal(parent._server_id);
         expect(item).not.to.have.property("info");
         expect(item).not.to.have.property("parentDynamicId");
@@ -118,7 +131,7 @@ describe("v2 direct parents and parent relationships GET", () => {
           .get(path(kind))
           .query({
             relationName: "hasSensor,monitors",
-            relationType: "Ref",
+            relationType: typeOf("Ref"),
           })
           .expect(200);
         expect(or.body.total).to.equal(2);
@@ -160,7 +173,7 @@ describe("v2 direct parents and parent relationships GET", () => {
         const item =
           kind === "parents"
             ? response.body.data[0]
-            : response.body.data.Ref.hasSensor[0];
+            : response.body.data[typeOf("Ref")].hasSensor[0];
         expect(item.dynamicId).to.equal(included._server_id);
         expect(fixture.loads).not.to.include(unrelated._server_id);
         expect(fixture.loads).not.to.include(noParentContext._server_id);
@@ -174,7 +187,10 @@ describe("v2 direct parents and parent relationships GET", () => {
         expect(noChildContext.body.total).to.equal(0);
       });
 
-      it("skips future relation pointers without loading them and warns, including explicit selection", async () => {
+      it("skips future relation pointers without loading them and warns, including explicit selection", async function () {
+        // (a converted hub has no relation types, and the pointers of node.parents are made when asked: what the
+        // test sets on them does not stay)
+        if (nativeLayout()) this.skip();
         const parent = fixture.node("Future parent", "room");
         await parent.addChild(child, "future", "Ref");
         const pointer = child.parents.getElement("future")[0];
@@ -228,7 +244,7 @@ describe("v2 direct parents and parent relationships GET", () => {
         const items =
           kind === "parents"
             ? response.body.data
-            : Object.values(response.body.data.Ref).flat();
+            : Object.values(response.body.data[typeOf("Ref")]).flat();
         expect(items).to.have.length(200);
         expect(items[0].info.name).to.equal("Room 3");
         expect(items[199].info.name).to.equal("Room 202");
@@ -262,9 +278,10 @@ describe("v2 direct parents and parent relationships GET", () => {
         pointer.load = async () => {
           throw new Error("Must not load excluded relation");
         };
+        // (another type than the one the library gives back: a converted hub gives PtrLst)
         for (const query of [
           { relationName: "missing,other" },
-          { relationType: "PtrLst" },
+          { relationType: nativeLayout() ? "Ref" : "PtrLst" },
         ]) {
           const response = await request(fixture.app)
             .get(path(kind))
@@ -309,6 +326,8 @@ describe("v2 direct parents and parent relationships GET", () => {
         };
         await request(fixture.app).get(path(kind)).expect(400);
         fixture.middleware.load = original;
+        // (on a converted hub the pointers and relations are made when asked: a failure set on them does not stay)
+        if (nativeLayout()) return;
         const pointer = child.parents.getElement("hasSensor")[0];
         const relation = await pointer.load();
         const originalLoad = pointer.load.bind(pointer);

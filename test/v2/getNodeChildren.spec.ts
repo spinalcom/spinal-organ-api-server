@@ -7,6 +7,7 @@ import {
   createSpatialFixture,
   type SpatialFixture,
 } from "./helpers/spatialFixture";
+import { nativeLayout, typeOf } from "./helpers/graphLayout";
 
 const registrars = [
   require("../../src/routes/v2/node/getNodeChildren"),
@@ -33,8 +34,9 @@ describe("v2 direct children and relationships GET", () => {
   });
 
   it("deduplicates children but preserves occurrences grouped by exact type and name", async () => {
+    // (spinal-model-graph 4: one type per relation name, the other type under another name)
     await fixture.room.addChild(fixture.equipment, "hasSensor", "Ref");
-    await fixture.room.addChild(fixture.equipment, "hasSensor", "PtrLst");
+    await fixture.room.addChild(fixture.equipment, "monitors", "PtrLst");
     const child = fixture.node("Document", "document");
     await fixture.room.addChild(child, "hasDocument", "PtrLst");
     const flat = await request(fixture.app)
@@ -51,10 +53,10 @@ describe("v2 direct children and relationships GET", () => {
       .expect(200);
     expect(grouped.body.total).to.equal(4);
     expect(grouped.body.parentDynamicId).to.equal(fixture.room._server_id);
-    expect(grouped.body.data.Ref.hasSensor[0].dynamicId).to.equal(
+    expect(grouped.body.data[typeOf("Ref")].hasSensor[0].dynamicId).to.equal(
       fixture.equipment._server_id
     );
-    expect(grouped.body.data.PtrLst.hasSensor[0].dynamicId).to.equal(
+    expect(grouped.body.data.PtrLst.monitors[0].dynamicId).to.equal(
       fixture.equipment._server_id
     );
     expect(grouped.body.data.PtrLst.hasDocument[0].info.name).to.equal(
@@ -81,7 +83,7 @@ describe("v2 direct children and relationships GET", () => {
           kind === "children"
             ? response.body.data
             : [
-                ...response.body.data.Ref.hasSensor,
+                ...response.body.data[typeOf("Ref")].hasSensor,
                 ...response.body.data.PtrLst.hasDocument,
               ];
         expect(
@@ -92,10 +94,11 @@ describe("v2 direct children and relationships GET", () => {
           .get(path(kind))
           .query({
             relationName: "hasSensor,hasDocument",
-            relationType: "Ref",
+            relationType: typeOf("Ref"),
           })
           .expect(200);
-        expect(selectedType.body.total).to.equal(1);
+        // (a converted hub gives every relation as PtrLst: both names are of that type)
+        expect(selectedType.body.total).to.equal(nativeLayout() ? 2 : 1);
         for (const relationName of [
           ",",
           "hasSensor,",
@@ -122,7 +125,7 @@ describe("v2 direct children and relationships GET", () => {
         const response = await request(fixture.app)
           .get(path(kind))
           .query({
-            relationType: "Ref",
+            relationType: typeOf("Ref"),
             relationName: "hasSensor",
             "filter[info.virtual]": "false",
             info: "false",
@@ -134,7 +137,7 @@ describe("v2 direct children and relationships GET", () => {
         const item =
           kind === "children"
             ? response.body.data[0]
-            : response.body.data.Ref.hasSensor[0];
+            : response.body.data[typeOf("Ref")].hasSensor[0];
         expect(item).to.deep.equal({
           dynamicId: child._server_id,
           parentDynamicId: fixture.room._server_id,
@@ -155,10 +158,11 @@ describe("v2 direct children and relationships GET", () => {
           "Ref",
           context
         );
-        await fixture.room.addChild(fixture.equipment, "hasSensor", "PtrLst");
+        // (spinal-model-graph 4: one type per relation name, the unrelated relation under another name)
+        await fixture.room.addChild(fixture.equipment, "monitors", "PtrLst");
         const unrelated = fixture.room.children
           .getElement("PtrLst")
-          .getElement("hasSensor");
+          .getElement("monitors");
         unrelated.getChildren = async () => {
           throw new Error("Must not fetch unrelated children");
         };
@@ -178,13 +182,15 @@ describe("v2 direct children and relationships GET", () => {
         const item =
           kind === "children"
             ? response.body.data[0]
-            : response.body.data.Ref.hasSensor[0];
+            : response.body.data[typeOf("Ref")].hasSensor[0];
         expect(item.dynamicId).to.equal(child._server_id);
         expect(fixture.loads).not.to.include(fixture.equipment._server_id);
         expect(fixture.loads).not.to.include(outsideContext._server_id);
       });
 
-      it("skips LstPtrLst before touching any relation methods, even when selected", async () => {
+      it("skips LstPtrLst before touching any relation methods, even when selected", async function () {
+        // (a converted hub has no relation types: no LstPtrLst, and the children map of a node is read only)
+        if (nativeLayout()) this.skip();
         const unsupported = new Model();
         unsupported.getChildren = () => {
           throw new Error("Must not inspect");
@@ -236,10 +242,12 @@ describe("v2 direct children and relationships GET", () => {
             "Ref"
           );
         }
+        // (relationName: on a converted hub the fixture's hasBimObject is of the same type, PtrLst)
         const response = await request(fixture.app)
           .get(path(kind))
           .query({
-            relationType: "Ref",
+            relationType: typeOf("Ref"),
+            relationName: "first,second",
             "filter[info.virtual]": "false",
             info: "name",
             offset: 3,
@@ -249,14 +257,15 @@ describe("v2 direct children and relationships GET", () => {
         const items =
           kind === "children"
             ? response.body.data
-            : Object.values(response.body.data.Ref).flat();
+            : Object.values(response.body.data[typeOf("Ref")]).flat();
         expect(items).to.have.length(200);
         expect(items[0].info.name).to.equal("Sensor 3");
         expect(items[199].info.name).to.equal("Sensor 202");
         const end = await request(fixture.app)
           .get(path(kind))
           .query({
-            relationType: "Ref",
+            relationType: typeOf("Ref"),
+            relationName: "first,second",
             offset: 203,
             info: "name",
           })
@@ -335,7 +344,7 @@ describe("v2 direct children and relationships GET", () => {
       .query({ offset: 1 })
       .expect(200);
     expect(grouped.body.total).to.equal(1);
-    expect(grouped.body.data.Ref.second[0].dynamicId).to.equal(
+    expect(grouped.body.data[typeOf("Ref")].second[0].dynamicId).to.equal(
       fixture.equipment._server_id
     );
   });

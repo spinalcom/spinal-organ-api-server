@@ -63,13 +63,12 @@ describe('v2 equipment BIM reuse', () => {
           })
           .expect(201);
         expect(response.body.data.dynamicId).to.equal(existing._server_id);
-        const otherType = type === 'PtrLst' ? 'LstPtr' : 'PtrLst';
-        const other = parent.children
-          .getElement(otherType)
-          ?.getElement(relation);
-        expect(
-          other?.getChildrenIds().includes(existing.getId().get()) ?? false
-        ).to.equal(false);
+        // spinal-model-graph 4: a relation is its name (the fixture's room has hasBimObject as PtrLst already), so
+        // "no other type" is: the name is held under one type only
+        const typesHolding = [...parent.children.keys()].filter(
+          (key) => parent.children.getElement(key)?.getElement(relation)
+        );
+        expect(typesHolding).to.have.length(1);
         expect(
           (await parent.getChildren(relation)).filter(
             (node) => node === existing
