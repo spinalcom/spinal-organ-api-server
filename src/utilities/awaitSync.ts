@@ -24,16 +24,22 @@
 import { settleChanges } from './graphHub';
 import { FileSystem, type Model } from 'spinal-core-connectorjs';
 
+function isSynced(model: Model): boolean {
+  return !!model._server_id && FileSystem._objects[model._server_id] === model;
+}
+
 export async function awaitSync(model: Model): Promise<void> {
+  // A model the hub has already (every node a read gives) answers at once: it does not wait for the changes of
+  // links the whole program is making (other requests' writes), and leaves their refusals to the request that made
+  // them.
+  if (isSynced(model)) return;
   // a converted hub gives the ids of new nodes with its answer to the changes of links
   await settleChanges();
   return new Promise<void>((resolve) => {
-    if (model._server_id && FileSystem._objects[model._server_id] === model) {
-      return resolve();
-    }
+    if (isSynced(model)) return resolve();
     // Wait for the model to be synced with the FileSystem
     const interval = setInterval(() => {
-      if (model._server_id && FileSystem._objects[model._server_id] === model) {
+      if (isSynced(model)) {
         clearInterval(interval);
         resolve();
       }

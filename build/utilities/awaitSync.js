@@ -26,16 +26,23 @@ exports.awaitSync = awaitSync;
  */
 const graphHub_1 = require("./graphHub");
 const spinal_core_connectorjs_1 = require("spinal-core-connectorjs");
+function isSynced(model) {
+    return !!model._server_id && spinal_core_connectorjs_1.FileSystem._objects[model._server_id] === model;
+}
 async function awaitSync(model) {
+    // A model the hub has already (every node a read gives) answers at once: it does not wait for the changes of
+    // links the whole program is making (other requests' writes), and leaves their refusals to the request that made
+    // them.
+    if (isSynced(model))
+        return;
     // a converted hub gives the ids of new nodes with its answer to the changes of links
     await (0, graphHub_1.settleChanges)();
     return new Promise((resolve) => {
-        if (model._server_id && spinal_core_connectorjs_1.FileSystem._objects[model._server_id] === model) {
+        if (isSynced(model))
             return resolve();
-        }
         // Wait for the model to be synced with the FileSystem
         const interval = setInterval(() => {
-            if (model._server_id && spinal_core_connectorjs_1.FileSystem._objects[model._server_id] === model) {
+            if (isSynced(model)) {
                 clearInterval(interval);
                 resolve();
             }
