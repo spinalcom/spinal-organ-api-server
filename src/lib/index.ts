@@ -60,7 +60,8 @@ export async function runServerRest(
   log_body = false
 ) {
   initApiServer(app, spinalAPIMiddleware, log_body);
-  const io = await runSocketServer(server, spinalIOMiddleware);
+  // (spinal-organ-api-pubsub declares a socket.io Server; it takes the http server and makes the socket.io one)
+  const io = await runSocketServer(server as any, spinalIOMiddleware);
   return {app, io};
 }
 

@@ -177,7 +177,8 @@ class SpinalAPIMiddleware implements ISpinalAPIMiddleware {
     return this._waitConnection().then(async (result) => {
       if (spinalIOMiddleware == undefined)
         spinalIOMiddleware = new SpinalIOMiddleware(this.conn, this.config);
-      const io = await runSocketServer(server, spinalIOMiddleware);
+      // (spinal-organ-api-pubsub declares a socket.io Server; it takes the http server and makes the socket.io one)
+      const io = await runSocketServer(server as any, spinalIOMiddleware);
       return io;
     });
   }

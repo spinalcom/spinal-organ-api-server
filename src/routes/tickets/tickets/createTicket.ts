@@ -261,8 +261,9 @@ async function getWorkflowNode(
   profileId: string
 ) {
   try {
-    const allContexts = serviceTicketPersonalized.getContexts();
-    for (const context of allContexts) {
+    // (getContexts is async: iterating its promise threw, so a workflow was never found by its name)
+    const allContexts = await serviceTicketPersonalized.getContexts();
+    for (const context of Array.isArray(allContexts) ? allContexts : []) {
       if (context.name === workflowIdOrName) {
         const result = SpinalGraphService.getRealNode(context.id);
         //@ts-ignore
