@@ -1,0 +1,139 @@
+{
+  "lockfileVersion": 1,
+  "modules": {
+    "spinal-agent-monitoring": {
+      "repository": "spinalcom/spinal-agent-monitoring",
+      "commit": "77fb196106731ac3ff5fc8ea8ffee330ab2d13fa",
+      "version": "1.1.0"
+    },
+    "spinal-core-connectorjs": {
+      "repository": "spinalcom/spinal-core-connectorjs",
+      "commit": "dbdc8bda0d8cbb085f6dace889f10ef5a0ec9ad4",
+      "ref": "alpha",
+      "version": "2.10.0"
+    },
+    "spinal-core-connectorjs_type": {
+      "repository": "spinalcom/spinal-core-connectorjs_type",
+      "commit": "8c7bb997eeea713ea617b310c9e996997006fd59",
+      "version": "1.2.5"
+    },
+    "spinal-env-viewer-context-geographic-service": {
+      "repository": "spinalcom/spinal-env-viewer-context-geographic-service",
+      "commit": "f718aa11af758768b6c855d5a5445717fd252a10",
+      "version": "1.1.1"
+    },
+    "spinal-env-viewer-graph-service": {
+      "repository": "spinalcom/Spinal-Graph-Service",
+      "commit": "5fc8662922f5135b86b5167fcb28bfe0cf375082",
+      "ref": "alpha",
+      "version": "2.0.0"
+    },
+    "spinal-env-viewer-plugin-control-endpoint-service": {
+      "repository": "spinalcom/spinal-env-viewer-plugin-control-endpoint-service",
+      "commit": "408bb8111697f51beabedd252432c341b81c8dbb",
+      "version": "1.0.1"
+    },
+    "spinal-env-viewer-plugin-documentation-service": {
+      "repository": "spinalcom/spinal-env-viewer-plugin-documentation-service",
+      "commit": "51355d661ddc96209fe53ee45132f35e17d08e9f",
+      "version": "1.6.2"
+    },
+    "spinal-env-viewer-plugin-event-emitter": {
+      "repository": "spinalcom/spinal-env-viewer-plugin-event-emitter",
+      "commit": "301c0a3b7a7d014e2f82c28c761ae362a2e2ccf0",
+      "version": "1.0.0"
+    },
+    "spinal-env-viewer-plugin-group-manager-service": {
+      "repository": "spinalcom/spinal-env-viewer-plugin-group-manager-service",
+      "commit": "17c7c4d0a7dd670e6146ff14ff5e58e74f07c6fe",
+      "version": "1.3.5"
+    },
+    "spinal-env-viewer-plugin-nomenclature-service": {
+      "repository": "spinalcom/spinal-env-viewer-plugin-nomenclature-service",
+      "commit": "c3ad778bd226fdba1546abbe6d0be2134903e633",
+      "version": "1.1.3"
+    },
+    "spinal-env-viewer-task-service": {
+      "repository": "spinalcom/spinal-env-viewer-task-service",
+      "commit": "3212c2f4933e9ac4ea6a11119ebb89581fbf4b59",
+      "version": "2.0.1"
+    },
+    "spinal-lib-forgefile": {
+      "repository": "spinalcom/spinal-lib-forgefile",
+      "commit": "855b6efae613655298c4d5668e8f91d5b294aab5",
+      "version": "1.1.1"
+    },
+    "spinal-lib-organ-monitoring": {
+      "repository": "spinalcom/spinal-lib-organ-monitoring",
+      "commit": "9dbdc7858f1c4c508bf521e2820cdc5f1e68b6c1",
+      "version": "1.0.3"
+    },
+    "spinal-model-analysis": {
+      "repository": "spinalcom/spinal-model-analysis",
+      "commit": "e2b667ec5a68bde0e20a2694baea88b7e7a28215",
+      "version": "3.20.2"
+    },
+    "spinal-model-bmsnetwork": {
+      "repository": "spinalcom/spinal-model-bmsnetwork",
+      "commit": "911dac0f7b42ec1f8288d6ba1fd3e5f3870b3725",
+      "version": "1.4.1"
+    },
+    "spinal-model-graph": {
+      "repository": "spinalcom/spinal-model-graph",
+      "commit": "e0547abc9d86dce03d665ccdb1127dee7c061800",
+      "ref": "alpha",
+      "version": "4.0.0"
+    },
+    "spinal-model-timeseries": {
+      "repository": "spinalcom/spinal-model-timeseries",
+      "commit": "c2ad9301a653bedfd792996ddf21b37b2678453a",
+      "ref": "c2ad9301a653bedfd792996ddf21b37b2678453a",
+      "version": "2.0.0"
+    },
+    "spinal-model-user-service": {
+      "repository": "spinalcom/spinal-model-user-service",
+      "commit": "c38823dcec0fe601726de3b2ed7be2d92e6f5346",
+      "version": "1.0.0"
+    },
+    "spinal-models-documentation": {
+      "repository": "spinalcom/spinal-models-documentation",
+      "commit": "49d74586b1139cc086580715bde9a22deed42ff2",
+      "version": "1.0.9"
+    },
+    "spinal-models-ticket": {
+      "repository": "spinalcom/spinal-models-ticket",
+      "commit": "b115d171d1f1df76bb54e426a447c200b71759ca",
+      "version": "1.0.3"
+    },
+    "spinal-models-user": {
+      "repository": "spinalcom/spinal-models-user",
+      "commit": "5ceb9b5443ad49ec2f154b66135c4b8480824fe5",
+      "version": "1.0.0"
+    },
+    "spinal-organ-api-pubsub": {
+      "repository": "spinalcom/spinal-organ-api-pubsub",
+      "commit": "7839ec6b123d6c84bce0ffda07f98ea13d49124f",
+      "version": "1.3.0"
+    },
+    "spinal-organ-network_sample": {
+      "repository": "spinalcom/spinal-organ-network_sample",
+      "commit": "f1c8b58002101196ee15a8e3303d3a8793095d00",
+      "version": "1.0.1"
+    },
+    "spinal-service-excel-filler": {
+      "repository": "spinalcom/spinal-service-excel-filler",
+      "commit": "5e32a60164dd2a872d7579c96f961123c589f7ef",
+      "version": "1.0.0"
+    },
+    "spinal-service-ticket": {
+      "repository": "spinalcom/spinal-service-ticket",
+      "commit": "61ad90259f4244e1dafbf203e717691202c0fdfb",
+      "version": "1.0.0"
+    },
+    "spinal-service-user": {
+      "repository": "spinalcom/spinal-service-user",
+      "commit": "ae0d9c1b7a8bc9041c25c47bdad98662d1ab525c",
+      "version": "1.0.2"
+    }
+  }
+}

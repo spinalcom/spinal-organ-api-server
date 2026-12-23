@@ -53,9 +53,9 @@
     "tsconfig-paths": "^4.2.0"
   },
   "spinalDependencies": {
-    "spinal-core-connectorjs": "spinal-core-connectorjs",
+    "spinal-core-connectorjs": "spinal-core-connectorjs@alpha",
     "spinal-core-connectorjs_type": "spinal-core-connectorjs_type",
-    "spinal-env-viewer-graph-service": "Spinal-Graph-Service",
+    "spinal-env-viewer-graph-service": "Spinal-Graph-Service@alpha",
     "spinal-env-viewer-plugin-control-endpoint-service": "spinal-env-viewer-plugin-control-endpoint-service",
     "spinal-env-viewer-plugin-documentation-service": "spinal-env-viewer-plugin-documentation-service",
     "spinal-env-viewer-plugin-event-emitter": "spinal-env-viewer-plugin-event-emitter",
@@ -64,8 +64,8 @@
     "spinal-env-viewer-task-service": "spinal-env-viewer-task-service",
     "spinal-lib-forgefile": "spinal-lib-forgefile",
     "spinal-lib-organ-monitoring": "spinal-lib-organ-monitoring",
-    "spinal-model-graph": "spinal-model-graph",
-    "spinal-model-timeseries": "spinal-model-timeseries",
+    "spinal-model-graph": "spinal-model-graph@alpha",
+    "spinal-model-timeseries": "spinal-model-timeseries@c2ad9301a653bedfd792996ddf21b37b2678453a",
     "spinal-organ-api-pubsub": "spinal-organ-api-pubsub",
     "spinal-organ-network_sample": "spinal-organ-network_sample",
     "spinal-service-ticket": "spinal-service-ticket",
