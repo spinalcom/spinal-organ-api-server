@@ -220,8 +220,13 @@ async function applyPreparedNode(target, prepared) {
             spinal_model_graph_1.SPINAL_RELATION_LST_PTR_TYPE,
             spinal_model_graph_1.SPINAL_RELATION_TYPE,
         ]) {
-            if (prepared.hasRelation(spinal_env_viewer_plugin_documentation_service_1.NODE_TO_CATEGORY_RELATION, type)) {
+            // (spinal-model-graph 3.x and 4.0: a relation name is one relation whatever the type, hasRelation(name, type)
+            // is true for every type, and removing the child twice throws: removed once, from the map that holds it)
+            if (prepared.children
+                .getElement(type)
+                ?.getElement(spinal_env_viewer_plugin_documentation_service_1.NODE_TO_CATEGORY_RELATION)) {
                 await prepared.removeChild(category, spinal_env_viewer_plugin_documentation_service_1.NODE_TO_CATEGORY_RELATION, type);
+                break;
             }
         }
     }

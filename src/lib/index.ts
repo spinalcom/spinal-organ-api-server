@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { settleGraphChanges } from "../utilities/graphHub";
 import { Application } from "express";
 import { Server } from "http";
 import { initSwagger } from "../swagger";
@@ -66,6 +67,8 @@ function initApiServer(app: Application, spinalAPIMiddleware: ISpinalAPIMiddlewa
 		});
 	});
 
+	// changes of links confirmed by the hub before the answer of a request that writes (graphSettled)
+	app.use("/api", settleGraphChanges);
 	routes({}, app, spinalAPIMiddleware);
 }
 

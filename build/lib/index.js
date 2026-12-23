@@ -41,6 +41,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.runServerRest = runServerRest;
+const graphHub_1 = require("../utilities/graphHub");
 const swagger_1 = require("../swagger");
 const express_fileupload_1 = __importDefault(require("express-fileupload"));
 const path_1 = __importDefault(require("path"));
@@ -77,6 +78,8 @@ function initApiServer(app, spinalAPIMiddleware, log_body = false) {
             root: path_1.default.resolve(__dirname + "../../../uploads"),
         });
     });
+    // changes of links confirmed by the hub before the answer of a request that writes (graphSettled)
+    app.use("/api", graphHub_1.settleGraphChanges);
     (0, routes_1.default)({}, app, spinalAPIMiddleware);
 }
 async function runServerRest(server, app, spinalAPIMiddleware, spinalIOMiddleware, log_body = false) {
