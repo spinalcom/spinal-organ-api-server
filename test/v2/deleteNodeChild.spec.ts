@@ -61,7 +61,7 @@ describe("DELETE exact child relationship membership", () => {
         await room.children
           .getElement(type)
           .getElement("hasSensor")
-          .getChildren()
+          .getChildren(0, false)
       ).to.deep.equal([]);
     }
     expect(await room.getChildren("monitors")).to.deep.equal([equipment]);
@@ -142,13 +142,13 @@ describe("DELETE exact child relationship membership", () => {
       await room.children
         .getElement("PtrLst")
         .getElement("hasSensor")
-        .getChildren()
+        .getChildren(0, false)
     ).to.deep.equal([]);
     expect(
       await room.children
         .getElement("Ref")
         .getElement("hasSensor")
-        .getChildren()
+        .getChildren(0, false)
     ).to.deep.equal([equipment]);
     expect(await room.getChildren("monitors")).to.deep.equal([equipment]);
     expect(await equipment.getParents("hasSensor")).to.have.members([

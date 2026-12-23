@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { nodeByStaticId } from '../../../utilities/graphHub';
 import type { ISpinalAPIMiddleware } from '../../../interfaces';
 import type { Workflow } from '../interfacesWorkflowAndTickets';
 import { SpinalGraphService } from 'spinal-env-viewer-graph-service';
@@ -95,7 +96,7 @@ module.exports = function (
           TICKET_CONTEXT_TYPE
         );
 
-        let node = SpinalGraphService.getRealNode(req.params.nodeId);
+        let node = await nodeByStaticId(req.params.nodeId);
         if (typeof node === 'undefined') {
           node = await findOneInContext(
             workflow,

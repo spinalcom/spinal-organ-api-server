@@ -26,6 +26,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+const graphHub_1 = require("../../../utilities/graphHub");
 const zod_1 = require("zod");
 const express_zod_safe_1 = __importDefault(require("express-zod-safe"));
 const spinal_model_graph_1 = require("spinal-model-graph");
@@ -129,7 +130,7 @@ module.exports = function (logger, app, middleware) {
                 const relation = parent.children
                     .getElement(relationType)
                     ?.getElement(relationName);
-                const exists = relation?.getChildrenIds().includes(child.getId().get()) ?? false;
+                const exists = await (0, graphHub_1.relationHasChild)(relation, child);
                 if (exists) {
                     await parent.removeChild(child, relationName, relationType);
                     detachedRelationTypes.push(relationType);

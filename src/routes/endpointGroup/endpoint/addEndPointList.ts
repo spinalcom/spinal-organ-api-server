@@ -159,7 +159,7 @@ module.exports = function (
                 //@ts-ignore
                 SpinalGraphService._addNode(realNode);
                 if (realNode.getType().get() === 'BmsEndpoint') {
-                  groupManagerService.linkElementToGroup(
+                  await groupManagerService.linkElementToGroup(
                     context.getId().get(),
                     group.getId().get(),
                     realNode.getId().get()

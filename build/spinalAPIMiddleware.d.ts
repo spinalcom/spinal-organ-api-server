@@ -1,6 +1,6 @@
 import { Server } from "http";
 import { FileSystem, type Model, type Ptr, File, type Pbr } from "spinal-core-connectorjs";
-import type { SpinalGraph } from "spinal-model-graph";
+import { type SpinalGraph } from "spinal-model-graph";
 import type { IConfig } from "./interfaces";
 import type { ISpinalAPIMiddleware } from "./interfaces/ISpinalAPIMiddleware";
 import { SpinalIOMiddleware } from "./spinalIOMiddleware";

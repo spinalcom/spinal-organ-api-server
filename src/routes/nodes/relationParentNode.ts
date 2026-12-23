@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { hubKeepsNodes } from '../../utilities/graphHub';
 import {
   childrensNode,
   parentsNode,
@@ -47,6 +48,7 @@ module.exports = function (
    *     security:
    *       - bearerAuth:
    *         - readOnly
+   *     deprecated: true
    *     summary: Get the node that owns a relation
    *     description: >-
    *       Takes the dynamic ID of a **relation** (not of a node) and returns the single node that owns
@@ -72,6 +74,10 @@ module.exports = function (
    *           application/json:
    *             schema:
    *              $ref: '#/components/schemas/BasicNode'
+   *       410:
+   *         description: >-
+   *           Deprecated: on a converted hub a relation has no dynamic ID; use
+   *           GET /api/v2/node/{nodeDynamicId}/parent-relationships?relationName={name}.
    *       400:
    *         description: The given ID is not a relation ("The given id is not an expected relation instance").
    *       401:
@@ -82,6 +88,12 @@ module.exports = function (
 
   app.get('/api/v1/relation/:id/parent_node', async (req, res, next) => {
     try {
+      if (hubKeepsNodes())
+        return res
+          .status(410)
+          .send(
+            'GET /api/v1/relation/{id}/parent_node is deprecated: on this hub a relation has no dynamic id. Use GET /api/v2/node/{nodeDynamicId}/parent-relationships?relationName={name} (nodeDynamicId and name are given by children_relation_list / parent_relation_list)'
+          );
       const profileId = getProfileId(req);
       let parent;
       const relation = await spinalAPIMiddleware.load(

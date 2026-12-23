@@ -150,13 +150,13 @@ describe("POST v2 node move", () => {
       await fixture.room.children
         .getElement("PtrLst")
         .getElement(" monitors,exact ")
-        .getChildren()
+        .getChildren(0, false)
     ).to.deep.equal([]);
     expect(
       await fixture.room.children
         .getElement("Ref")
         .getElement(" monitors,exact ")
-        .getChildren()
+        .getChildren(0, false)
     ).to.deep.equal([node]);
   });
 

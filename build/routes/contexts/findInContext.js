@@ -23,6 +23,8 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
+// import spinalAPIMiddleware from '../../spinalAPIMiddleware';
+const graphHub_1 = require("../../utilities/graphHub");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const findOneInContext_1 = require("../../utilities/findOneInContext");
 const spinal_core_connectorjs_type_1 = require("spinal-core-connectorjs_type");
@@ -157,6 +159,10 @@ async function verifyContext(paramContext, spinalAPIMiddleware, profileId) {
     else if (spinal_env_viewer_graph_service_1.SpinalGraphService.getContext(paramContext)) {
         return spinal_env_viewer_graph_service_1.SpinalGraphService.getContext(paramContext);
     }
+    else if (await (0, graphHub_1.nodeByStaticId)(paramContext)) {
+        // a node this program never saw (no preload): asked to the hub
+        return spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(paramContext);
+    }
     else {
         throw {
             code: 400,
@@ -201,7 +207,7 @@ async function getTicketInfo(context, _node, spinalAPIMiddleware) {
         if (_node.info.elementSelected !== undefined)
             elementSelected = await spinalAPIMiddleware.loadPtr(_node.info.elementSelected);
         else
-            elementSelected = spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(_node.info.nodeId?.get());
+            elementSelected = await (0, graphHub_1.nodeByStaticId)(_node.info.nodeId?.get());
     }
     catch (error) {
         console.error(error);
@@ -255,7 +261,7 @@ async function getNodeWithSearchOption(context, searchOption, searchValue, spina
         node = await spinalAPIMiddleware.load(parseInt(searchValue, 10), profileId);
     }
     if (searchOption === 'staticId') {
-        node = spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(searchValue);
+        node = await (0, graphHub_1.nodeByStaticId)(searchValue);
         if (typeof node === 'undefined') {
             node = await (0, findOneInContext_1.findOneInContext)(context, context, (n) => n.getId().get() === searchValue);
         }

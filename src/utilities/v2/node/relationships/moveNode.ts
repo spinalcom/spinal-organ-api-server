@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { relationHasChild } from '../../../graphHub';
 import { SpinalContext } from 'spinal-model-graph';
 import type { ISpinalAPIMiddleware } from '../../../../interfaces';
 import { loadAndValidateNode } from '../../../loadAndValidateNode';
@@ -71,9 +72,9 @@ export async function moveNode(
     .getElement(to.relationType)
     ?.getElement(to.relationName);
   const sourceExists =
-    sourceRelation?.getChildrenIds().includes(node.getId().get()) ?? false;
+    await relationHasChild(sourceRelation, node);
   const destinationExists =
-    destinationRelation?.getChildrenIds().includes(node.getId().get()) ?? false;
+    await relationHasChild(destinationRelation, node);
   if (
     destinationExists &&
     context &&

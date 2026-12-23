@@ -26,6 +26,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+const graphHub_1 = require("../../../../utilities/graphHub");
 const prepareNodeCreation_1 = require("../../../../utilities/v2/node/prepareNodeCreation");
 const express_zod_safe_1 = __importDefault(require("express-zod-safe"));
 const requestUtilities_1 = require("../../../../utilities/requestUtilities");
@@ -177,19 +178,17 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
                     throw (0, createErrorMsgItem_1.createErrorMsgItem)(EApiErrorType_1.EApiErrorType.CONFLICT, 'An equipment with the same name already exists');
                 }
             }
-            const existingRelations = [
+            const existingRelations = [];
+            for (const type of [
                 spinal_model_graph_1.SPINAL_RELATION_PTR_LST_TYPE,
                 spinal_model_graph_1.SPINAL_RELATION_LST_PTR_TYPE,
-            ].flatMap((type) => {
+            ]) {
                 const relation = parentNode.children
                     .getElement(type)
                     ?.getElement(relationParentToChild);
-                return relation &&
-                    bim?.equipment &&
-                    relation.getChildrenIds().includes(bim.equipment.getId().get())
-                    ? [relation]
-                    : [];
-            });
+                if (relation && (await (0, graphHub_1.relationHasChild)(relation, bim?.equipment)))
+                    existingRelations.push(relation);
+            }
             const alreadyAttached = existingRelations.length > 0;
             if (alreadyAttached &&
                 !isRefObject &&
@@ -221,9 +220,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
                                 const relation = spatialParent.children
                                     .getElement(relationType)
                                     ?.getElement(relationName);
-                                if (relation
-                                    ?.getChildrenIds()
-                                    .includes(newEquipment.getId().get()))
+                                if (await (0, graphHub_1.relationHasChild)(relation, newEquipment))
                                     await spatialParent.removeChild(newEquipment, relationName, relationType);
                             }
                         }

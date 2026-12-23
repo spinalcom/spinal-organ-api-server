@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { settleChanges } from '../../../utilities/graphHub';
 import {
   SpinalContext,
   SpinalNode,
@@ -210,6 +211,7 @@ module.exports = function (
             user
           );
           if (!Array.isArray(result)) result = [result];
+          await settleChanges(); // a converted hub gives the ids of new nodes with its answer
 
           const infos = result.map((ticketCreated) => {
             const node = SpinalGraphService.getRealNode(ticketCreated.id.get());

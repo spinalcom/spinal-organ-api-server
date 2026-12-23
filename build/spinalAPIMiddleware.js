@@ -27,6 +27,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 const spinal_core_connectorjs_1 = require("spinal-core-connectorjs");
+const spinal_model_graph_1 = require("spinal-model-graph");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const spinal_organ_api_pubsub_1 = require("spinal-organ-api-pubsub");
 // get the config
@@ -62,6 +63,10 @@ class SpinalAPIMiddleware {
         next();
     }
     async *geneGraph() {
+        // what the hub keeps (its nodes as models of the hub when it was converted) before anything is loaded
+        await (0, spinal_model_graph_1.graphReady)(this.conn).catch((e) => {
+            console.error("graphReady:", e?.message || e);
+        });
         try {
             const graph = await spinal_core_connectorjs_1.spinalCore.load(this.conn, config_1.default.file.path);
             await spinal_env_viewer_graph_service_1.SpinalGraphService.setGraph(graph);
@@ -85,16 +90,20 @@ class SpinalAPIMiddleware {
         if (!server_id) {
             return Promise.reject("Invalid serverId");
         }
-        if (typeof spinal_core_connectorjs_1.FileSystem._objects[server_id] !== "undefined") {
-            // @ts-ignore
-            return Promise.resolve(spinal_core_connectorjs_1.FileSystem._objects[server_id]);
+        let model = spinal_core_connectorjs_1.FileSystem._objects[server_id];
+        if (typeof model === "undefined") {
+            try {
+                model = await this.conn.load_ptr(server_id);
+            }
+            catch (error) {
+                throw new Error(`Error loading model with server_id: ${server_id}`);
+            }
         }
-        try {
-            return await this.conn.load_ptr(server_id);
-        }
-        catch (error) {
-            throw new Error(`Error loading model with server_id: ${server_id}`);
-        }
+        // a node of a converted hub loaded by its dynamic id: the contexts it is in, for belongsToContext and
+        // getContextIds (nothing to do on a hub that was not converted)
+        if (model instanceof spinal_model_graph_1.SpinalNode)
+            await (0, spinal_model_graph_1.ensureContextsLoaded)([model]);
+        return model;
     }
     async loadPtr(ptr) {
         if (!ptr)

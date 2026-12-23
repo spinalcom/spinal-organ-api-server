@@ -21,9 +21,12 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+import { settleChanges } from './graphHub';
 import { FileSystem, type Model } from 'spinal-core-connectorjs';
 
-export function awaitSync(model: Model) {
+export async function awaitSync(model: Model): Promise<void> {
+  // a converted hub gives the ids of new nodes with its answer to the changes of links
+  await settleChanges();
   return new Promise<void>((resolve) => {
     if (model._server_id && FileSystem._objects[model._server_id] === model) {
       return resolve();

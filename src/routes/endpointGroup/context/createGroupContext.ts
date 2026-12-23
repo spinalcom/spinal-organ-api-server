@@ -23,6 +23,7 @@
  */
 
 // import spinalAPIMiddleware from '../../../spinalAPIMiddleware';
+import { settleChanges } from '../../../utilities/graphHub';
 import * as express from 'express';
 import groupManagerService from "spinal-env-viewer-plugin-group-manager-service"
 import { SpinalContext, SpinalNode, SpinalGraphService } from 'spinal-env-viewer-graph-service'
@@ -99,6 +100,7 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
         await userGraph.addContext(context);
       }
 
+      await settleChanges(); // a converted hub gives the ids of new nodes with its answer
       res.status(200).json({
         name: context.getName().get(),
         staticId: context.getId().get(),

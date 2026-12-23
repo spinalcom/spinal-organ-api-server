@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { settleChanges } from '../../../utilities/graphHub';
 import * as express from 'express';
 import { Model } from 'spinal-core-connectorjs';
 import { SpinalContext } from 'spinal-model-graph';
@@ -124,6 +125,7 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
       const userContexts = await userGraph.getChildren('hasContext');
       if (!userContexts.includes(context)) await userGraph.addContext(context);
 
+      await settleChanges(); // a converted hub gives the ids of new nodes with its answer
       const result = {
         context: {
           ...(context.info.get()),

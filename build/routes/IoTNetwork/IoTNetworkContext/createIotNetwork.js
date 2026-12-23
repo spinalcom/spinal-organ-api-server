@@ -23,6 +23,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
+const graphHub_1 = require("../../../utilities/graphHub");
 const spinal_core_connectorjs_1 = require("spinal-core-connectorjs");
 const spinal_model_graph_1 = require("spinal-model-graph");
 const requestUtilities_1 = require("../../../utilities/requestUtilities");
@@ -114,6 +115,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
             const userContexts = await userGraph.getChildren('hasContext');
             if (!userContexts.includes(context))
                 await userGraph.addContext(context);
+            await (0, graphHub_1.settleChanges)(); // a converted hub gives the ids of new nodes with its answer
             const result = {
                 context: {
                     ...(context.info.get()),

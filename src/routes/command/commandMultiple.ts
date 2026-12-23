@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { nodeByStaticId } from '../../utilities/graphHub';
 import spinalAPIMiddleware from '../../spinalAPIMiddleware';
 import * as express from 'express';
 import {
@@ -204,13 +205,12 @@ async function loadContextByStaticId(contextStaticId: string) {
   } else if (SpinalGraphService.getContext(contextStaticId)) {
     return SpinalGraphService.getContext(contextStaticId);
   }
-  return undefined;
+  // a node this program never saw (no preload): asked to the hub
+  return await nodeByStaticId(contextStaticId);
 }
 
 async function loadNodeByStaticId(nodeStaticId: string, context: SpinalContext<any>) {
-  let resultNode = SpinalGraphService.getRealNode(
-    nodeStaticId
-  );
+  let resultNode = await nodeByStaticId(nodeStaticId);
   console.log("context", context.getName().get());
 
   if (typeof resultNode === 'undefined') {

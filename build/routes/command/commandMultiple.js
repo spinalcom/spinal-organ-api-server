@@ -23,6 +23,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
+const graphHub_1 = require("../../utilities/graphHub");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const upstaeControlEndpoint_1 = require("./../../utilities/upstaeControlEndpoint");
 const spinal_model_bmsnetwork_1 = require("spinal-model-bmsnetwork");
@@ -178,10 +179,11 @@ async function loadContextByStaticId(contextStaticId) {
     else if (spinal_env_viewer_graph_service_1.SpinalGraphService.getContext(contextStaticId)) {
         return spinal_env_viewer_graph_service_1.SpinalGraphService.getContext(contextStaticId);
     }
-    return undefined;
+    // a node this program never saw (no preload): asked to the hub
+    return await (0, graphHub_1.nodeByStaticId)(contextStaticId);
 }
 async function loadNodeByStaticId(nodeStaticId, context) {
-    let resultNode = spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(nodeStaticId);
+    let resultNode = await (0, graphHub_1.nodeByStaticId)(nodeStaticId);
     console.log("context", context.getName().get());
     if (typeof resultNode === 'undefined') {
         resultNode = await (0, findOneInContext_1.findOneInContext)(context, context, (n) => n.getId().get() === nodeStaticId);

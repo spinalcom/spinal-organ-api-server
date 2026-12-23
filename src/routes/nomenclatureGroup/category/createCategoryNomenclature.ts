@@ -23,6 +23,7 @@
  */
 
 // import spinalAPIMiddleware from '../../../spinalAPIMiddleware';
+import { settleChanges } from '../../../utilities/graphHub';
 import * as express from 'express';
 import groupManagerService from "spinal-env-viewer-plugin-group-manager-service"
 import { SpinalContext, SpinalNode, SpinalGraphService } from 'spinal-env-viewer-graph-service'
@@ -91,6 +92,7 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
       SpinalGraphService._addNode(context)
       if (context.getType().get() === "AttributeConfigurationGroupContext") {
         const category = await spinalNomenclatureService.createCategory(req.body.categoryName, req.body.iconName, context.getId().get())
+        await settleChanges(); // a converted hub gives the ids of new nodes with its answer
         var info = {
           dynamicId: category._server_id,
           staticId: category.getId().get(),

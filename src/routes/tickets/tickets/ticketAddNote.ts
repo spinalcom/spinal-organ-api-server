@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { settleChanges } from '../../../utilities/graphHub';
 import type { ISpinalAPIMiddleware } from '../../../interfaces';
 import * as express from 'express';
 import { serviceDocumentation } from 'spinal-env-viewer-plugin-documentation-service';
@@ -105,6 +106,7 @@ module.exports = function (
         req.body.note
       );
       const elementNote = await note.element.load();
+      await settleChanges(); // a converted hub gives the ids of new nodes with its answer
       const info = {
         dynamicId: note._server_id,
         staticId: note.info.id.get(),

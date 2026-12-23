@@ -150,7 +150,7 @@ export async function listNodeRelations(
         if (context && !relation.belongsToContext(context)) continue;
         const children = context
           ? await relation.getChildrenInContext(context)
-          : await relation.getChildren();
+          : await relation.getChildren(0, false); // (no argument: [] on spinal-model-graph 3.x and 4.0)
         for (const child of children) {
           yield { node: child, relationType: type, relationName: name };
         }

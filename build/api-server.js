@@ -29,6 +29,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.morganMiddleware = void 0;
 exports.createLogRequestLifecycle = createLogRequestLifecycle;
 exports.useLogger = useLogger;
+const graphHub_1 = require("./utilities/graphHub");
 const express_1 = __importDefault(require("express"));
 const express_fileupload_1 = __importDefault(require("express-fileupload"));
 const cors_1 = __importDefault(require("cors"));
@@ -199,6 +200,8 @@ function APIServer(logger, spinalAPIMiddleware) {
     // app.use(logRequestLifecycle);
     app.use(createLogRequestLifecycle(['1', 'true', 'yes'].includes((process.env.LOG_BODY || '').toLowerCase())));
     // useLogger(app, ["1", "true", "yes"].includes((process.env.LOG_BODY || "").toLowerCase()));
+    // changes of links confirmed by the hub before the answer of a request that writes (graphSettled)
+    app.use('/api', graphHub_1.settleGraphChanges);
     (0, routes_1.default)(logger, app, spinalAPIMiddleware);
     // Express 5 hands the rejections of async routes to the error handlers. One
     // that comes after the route already answered (a route answering twice) would

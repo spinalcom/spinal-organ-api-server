@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { settleGraphChanges } from './utilities/graphHub';
 import express from 'express';
 import fileUpload from 'express-fileupload';
 import cors from 'cors';
@@ -232,6 +233,8 @@ function APIServer(
   );
   // useLogger(app, ["1", "true", "yes"].includes((process.env.LOG_BODY || "").toLowerCase()));
 
+  // changes of links confirmed by the hub before the answer of a request that writes (graphSettled)
+  app.use('/api', settleGraphChanges);
   routes(logger, app, spinalAPIMiddleware);
 
   // Express 5 hands the rejections of async routes to the error handlers. One

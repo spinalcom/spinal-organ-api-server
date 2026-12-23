@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { nodeByStaticId } from '../../../utilities/graphHub';
 import {
   type SpinalContext,
   SPINAL_RELATION_PTR_LST_TYPE,
@@ -744,7 +745,7 @@ async function fetchSpinalNodeTarget(
   }
 
   if (staticId && typeof staticId === 'string') {
-    const node = SpinalGraphService.getRealNode(staticId);
+    const node = await nodeByStaticId(staticId);
     if (node !== undefined) return node;
     const context = await getSpatialContext(spinalAPIMiddleware, profileId);
     if (context === undefined) return undefined;

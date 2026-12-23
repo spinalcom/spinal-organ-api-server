@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { relationDynamicId, relationOwnerId } from './graphHub';
 import type { SpinalNode } from 'spinal-model-graph';
 import type { Relation } from '../routes/interface/Relation';
 
@@ -32,7 +33,8 @@ function childrensNode(node: SpinalNode<any>): Relation[] {
   for (const [relationTypeName, relationTypeMap] of childs) {
     for (const [relationName, relation] of relationTypeMap) {
       const child: Relation = {
-        dynamicId: relation._server_id!,
+        dynamicId: relationDynamicId(relation),
+        nodeDynamicId: node._server_id,
         staticId: relation.getId().get(),
         name: relation.getName().get(),
         children_number: relation.getNbChildren(),
@@ -55,7 +57,8 @@ async function parentsNode(node: SpinalNode<any>): Promise<Relation[]> {
   res = await Promise.all(auxtab).then((values) => {
     return values.map((node) => {
       return {
-        dynamicId: node._server_id,
+        dynamicId: relationDynamicId(node),
+        nodeDynamicId: relationOwnerId(node),
         staticId: node.getId().get(),
         name: node.getName().get(),
         children_number: node.getNbChildren(),

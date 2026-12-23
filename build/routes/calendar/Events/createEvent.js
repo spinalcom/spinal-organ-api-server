@@ -26,6 +26,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+const graphHub_1 = require("../../../utilities/graphHub");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const spinal_env_viewer_task_service_1 = require("spinal-env-viewer-task-service");
 const moment_1 = __importDefault(require("moment"));
@@ -163,6 +164,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
                     let result = await spinal_env_viewer_task_service_1.SpinalEventService.createEvent(context.getId().get(), groupe.getId().get(), node.getId().get(), eventInfo, user);
                     if (!Array.isArray(result))
                         result = [result];
+                    await (0, graphHub_1.settleChanges)(); // a converted hub gives the ids of new nodes with its answer
                     const infos = result.map((ticketCreated) => {
                         const node = spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(ticketCreated.id.get());
                         return {

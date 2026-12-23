@@ -24,7 +24,7 @@
 
 import { Server } from "http";
 import { spinalCore, FileSystem, type Model, type Ptr, File, type Pbr } from "spinal-core-connectorjs";
-import type { SpinalGraph } from "spinal-model-graph";
+import { ensureContextsLoaded, graphReady, SpinalNode, type SpinalGraph } from "spinal-model-graph";
 import type { IConfig } from "./interfaces";
 import type { ISpinalAPIMiddleware } from "./interfaces/ISpinalAPIMiddleware";
 import { SpinalGraphService } from "spinal-env-viewer-graph-service";
@@ -72,6 +72,10 @@ class SpinalAPIMiddleware implements ISpinalAPIMiddleware {
 	}
 
 	private async *geneGraph(): AsyncGenerator<SpinalGraph> {
+		// what the hub keeps (its nodes as models of the hub when it was converted) before anything is loaded
+		await graphReady(this.conn).catch((e) => {
+			console.error("graphReady:", e?.message || e);
+		});
 		try {
 			const graph = await spinalCore.load<SpinalGraph>(this.conn, config.file.path);
 			await SpinalGraphService.setGraph(graph);
@@ -98,15 +102,18 @@ class SpinalAPIMiddleware implements ISpinalAPIMiddleware {
 		if (!server_id) {
 			return Promise.reject("Invalid serverId");
 		}
-		if (typeof FileSystem._objects[server_id] !== "undefined") {
-			// @ts-ignore
-			return Promise.resolve(FileSystem._objects[server_id]);
+		let model = <T>(<any>FileSystem._objects[server_id]);
+		if (typeof model === "undefined") {
+			try {
+				model = await this.conn.load_ptr<T>(server_id);
+			} catch (error) {
+				throw new Error(`Error loading model with server_id: ${server_id}`);
+			}
 		}
-		try {
-			return await this.conn.load_ptr(server_id);
-		} catch (error) {
-			throw new Error(`Error loading model with server_id: ${server_id}`);
-		}
+		// a node of a converted hub loaded by its dynamic id: the contexts it is in, for belongsToContext and
+		// getContextIds (nothing to do on a hub that was not converted)
+		if (model instanceof SpinalNode) await ensureContextsLoaded([model]);
+		return model;
 	}
 
 	async loadPtr<T extends Model>(ptr: File<T> | Ptr<T> | Pbr<T>): Promise<T> {

@@ -24,6 +24,7 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.attachChildren = attachChildren;
+const graphHub_1 = require("../../../graphHub");
 const spinal_model_graph_1 = require("spinal-model-graph");
 const loadAndValidateNode_1 = require("../../../loadAndValidateNode");
 const createErrorMsgItem_1 = require("../../errorHandler/createErrorMsgItem");
@@ -45,7 +46,7 @@ async function attachChildren(middleware, profileId, parentId, children) {
             const relation = parent.children
                 .getElement(entry.relationType)
                 ?.getElement(entry.relationName);
-            const exists = relation?.getChildrenIds().includes(child.getId().get()) ?? false;
+            const exists = await (0, graphHub_1.relationHasChild)(relation, child);
             if (exists &&
                 context &&
                 !(relation.belongsToContext(context) && child.belongsToContext(context)))

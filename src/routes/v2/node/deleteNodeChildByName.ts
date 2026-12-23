@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { relationHasChild } from '../../../utilities/graphHub';
 import { z } from 'zod';
 import validate from 'express-zod-safe';
 import type { Express } from 'express';
@@ -145,7 +146,7 @@ module.exports = function (
             .getElement(relationType)
             ?.getElement(relationName);
           const exists =
-            relation?.getChildrenIds().includes(child.getId().get()) ?? false;
+            await relationHasChild(relation, child);
           if (exists) {
             await parent.removeChild(child, relationName, relationType);
             detachedRelationTypes.push(relationType);

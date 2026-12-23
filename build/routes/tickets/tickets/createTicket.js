@@ -23,6 +23,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
+const graphHub_1 = require("../../../utilities/graphHub");
 const spinal_model_graph_1 = require("spinal-model-graph");
 const spinal_core_connectorjs_type_1 = require("spinal-core-connectorjs_type");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
@@ -526,7 +527,7 @@ async function fetchSpinalNodeTarget(spinalAPIMiddleware, profileId, dynamicId, 
         }
     }
     if (staticId && typeof staticId === 'string') {
-        const node = spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(staticId);
+        const node = await (0, graphHub_1.nodeByStaticId)(staticId);
         if (node !== undefined)
             return node;
         const context = await (0, getSpatialContext_1.getSpatialContext)(spinalAPIMiddleware, profileId);

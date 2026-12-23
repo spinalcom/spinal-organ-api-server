@@ -298,8 +298,15 @@ export async function applyPreparedNode(
       SPINAL_RELATION_LST_PTR_TYPE,
       SPINAL_RELATION_TYPE,
     ]) {
-      if (prepared.hasRelation(NODE_TO_CATEGORY_RELATION, type)) {
+      // (spinal-model-graph 3.x and 4.0: a relation name is one relation whatever the type, hasRelation(name, type)
+      // is true for every type, and removing the child twice throws: removed once, from the map that holds it)
+      if (
+        prepared.children
+          .getElement(type)
+          ?.getElement(NODE_TO_CATEGORY_RELATION)
+      ) {
         await prepared.removeChild(category, NODE_TO_CATEGORY_RELATION, type);
+        break;
       }
     }
   }

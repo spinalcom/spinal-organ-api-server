@@ -22,7 +22,10 @@ export interface IBimObjectsItem {
     version: number;
 }
 export interface IRelationListItem {
-    dynamicId: number;
+    /** null on a hub that keeps its nodes as models of the hub (converted) */
+    dynamicId: number | null;
+    /** the node the relation belongs to */
+    nodeDynamicId?: number;
     staticId: string;
     name: string;
     children_number: number;
@@ -103,6 +106,11 @@ export interface IRelationListItem {
  *       properties:
  *         dynamicId:
  *           type: number
+ *           nullable: true
+ *           description: Dynamic ID of the relation; null on a converted hub (name the relation by nodeDynamicId and name)
+ *         nodeDynamicId:
+ *           type: number
+ *           description: Dynamic ID of the node the relation belongs to
  *         staticId:
  *           type: string
  *         name:

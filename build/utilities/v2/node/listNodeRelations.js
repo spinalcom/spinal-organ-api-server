@@ -126,7 +126,7 @@ async function listNodeRelations(middleware, profileId, nodeId, query, grouped, 
                     continue;
                 const children = context
                     ? await relation.getChildrenInContext(context)
-                    : await relation.getChildren();
+                    : await relation.getChildren(0, false); // (no argument: [] on spinal-model-graph 3.x and 4.0)
                 for (const child of children) {
                     yield { node: child, relationType: type, relationName: name };
                 }

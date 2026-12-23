@@ -23,6 +23,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
+const graphHub_1 = require("../../../utilities/graphHub");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const spinal_env_viewer_task_service_1 = require("spinal-env-viewer-task-service");
 const requestUtilities_1 = require("../../../utilities/requestUtilities");
@@ -78,7 +79,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
                 res.status(406).send(`No graph found for ${profileId}`);
             const info = await spinal_env_viewer_task_service_1.SpinalEventService.createEventContext(req.body.contextName, steps);
             const context = spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(info.id.get());
-            userGraph.addContext(context);
+            await (0, graphHub_1.addContextToProfileGraph)(userGraph, context);
             res.status(200).json({
                 name: context.getName().get(),
                 staticId: context.getId().get(),

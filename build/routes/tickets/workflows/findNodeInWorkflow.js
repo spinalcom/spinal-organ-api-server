@@ -23,7 +23,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
+const graphHub_1 = require("../../../utilities/graphHub");
 const spinal_model_graph_1 = require("spinal-model-graph");
 const findOneInContext_1 = require("../../../utilities/findOneInContext");
 const requestUtilities_1 = require("../../../utilities/requestUtilities");
@@ -78,7 +78,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
             const profileId = (0, requestUtilities_1.getProfileId)(req);
             //  check workflow
             const workflow = await (0, loadAndValidateNode_1.loadAndValidateNode)(spinalAPIMiddleware, parseInt(req.params.workflowId, 10), profileId, spinal_service_ticket_1.TICKET_CONTEXT_TYPE);
-            let node = spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(req.params.nodeId);
+            let node = await (0, graphHub_1.nodeByStaticId)(req.params.nodeId);
             if (typeof node === 'undefined') {
                 node = await (0, findOneInContext_1.findOneInContext)(workflow, workflow, (n) => n.info.id.get() === req.params.nodeId);
             }

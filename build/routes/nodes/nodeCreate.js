@@ -23,6 +23,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
+const graphHub_1 = require("../../utilities/graphHub");
 const requestUtilities_1 = require("../../utilities/requestUtilities");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 module.exports = function (logger, app, spinalAPIMiddleware) {
@@ -88,6 +89,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
             else {
                 await spinal_env_viewer_graph_service_1.SpinalGraphService.addChild(parent.info.id.get(), node, parentToChildRelationName, parentToChildRelationType);
             }
+            await (0, graphHub_1.settleChanges)(); // a converted hub gives the ids of new nodes with its answer
             const realNode = spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(node);
             let serverId = realNode._server_id;
             let count = 5;

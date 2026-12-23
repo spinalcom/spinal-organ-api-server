@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { relationHasChild } from '../../../../utilities/graphHub';
 import { prepareNodeCreation } from '../../../../utilities/v2/node/prepareNodeCreation';
 import validate from 'express-zod-safe';
 import type { ISpinalAPIMiddleware } from '../../../../interfaces';
@@ -231,19 +232,17 @@ module.exports = function (
           }
         }
 
-        const existingRelations = [
+        const existingRelations = [];
+        for (const type of [
           SPINAL_RELATION_PTR_LST_TYPE,
           SPINAL_RELATION_LST_PTR_TYPE,
-        ].flatMap((type) => {
+        ]) {
           const relation = parentNode.children
             .getElement(type)
             ?.getElement(relationParentToChild);
-          return relation &&
-            bim?.equipment &&
-            relation.getChildrenIds().includes(bim.equipment.getId().get())
-            ? [relation]
-            : [];
-        });
+          if (relation && (await relationHasChild(relation, bim?.equipment)))
+            existingRelations.push(relation);
+        }
         const alreadyAttached = existingRelations.length > 0;
         if (
           alreadyAttached &&
@@ -293,11 +292,7 @@ module.exports = function (
                   const relation = spatialParent.children
                     .getElement(relationType)
                     ?.getElement(relationName);
-                  if (
-                    relation
-                      ?.getChildrenIds()
-                      .includes(newEquipment.getId().get())
-                  )
+                  if (await relationHasChild(relation, newEquipment))
                     await spatialParent.removeChild(
                       newEquipment,
                       relationName,

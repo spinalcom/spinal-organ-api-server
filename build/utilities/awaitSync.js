@@ -24,8 +24,11 @@ exports.awaitSync = awaitSync;
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+const graphHub_1 = require("./graphHub");
 const spinal_core_connectorjs_1 = require("spinal-core-connectorjs");
-function awaitSync(model) {
+async function awaitSync(model) {
+    // a converted hub gives the ids of new nodes with its answer to the changes of links
+    await (0, graphHub_1.settleChanges)();
     return new Promise((resolve) => {
         if (model._server_id && spinal_core_connectorjs_1.FileSystem._objects[model._server_id] === model) {
             return resolve();

@@ -24,6 +24,7 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.moveNode = moveNode;
+const graphHub_1 = require("../../../graphHub");
 const spinal_model_graph_1 = require("spinal-model-graph");
 const loadAndValidateNode_1 = require("../../../loadAndValidateNode");
 const createErrorMsgItem_1 = require("../../errorHandler/createErrorMsgItem");
@@ -49,8 +50,8 @@ async function moveNode(middleware, profileId, nodeId, { from, to }) {
     const destinationRelation = destination.children
         .getElement(to.relationType)
         ?.getElement(to.relationName);
-    const sourceExists = sourceRelation?.getChildrenIds().includes(node.getId().get()) ?? false;
-    const destinationExists = destinationRelation?.getChildrenIds().includes(node.getId().get()) ?? false;
+    const sourceExists = await (0, graphHub_1.relationHasChild)(sourceRelation, node);
+    const destinationExists = await (0, graphHub_1.relationHasChild)(destinationRelation, node);
     if (destinationExists &&
         context &&
         !(destinationRelation.belongsToContext(context) &&

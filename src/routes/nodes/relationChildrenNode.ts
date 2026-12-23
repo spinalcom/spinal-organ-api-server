@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 // import spinalAPIMiddleware from '../../spinalAPIMiddleware';
+import { hubKeepsNodes } from '../../utilities/graphHub';
 import type { Express } from 'express';
 import {
   childrensNode,
@@ -47,6 +48,7 @@ module.exports = function (
    *     security:
    *       - bearerAuth:
    *         - readOnly
+   *     deprecated: true
    *     summary: List the children held by a relation
    *     description: >-
    *       Takes the dynamic ID of a **relation** (not of a node) and returns the nodes it points to.
@@ -76,6 +78,10 @@ module.exports = function (
    *               type: array
    *               items:
    *                $ref: '#/components/schemas/BasicNode'
+   *       410:
+   *         description: >-
+   *           Deprecated: on a converted hub a relation has no dynamic ID; use
+   *           GET /api/v2/node/{nodeDynamicId}/child-relationships?relationName={name}.
    *       400:
    *         description: The given ID is not a relation ("The given id is not an expected relation instance").
    *       401:
@@ -86,6 +92,12 @@ module.exports = function (
 
   app.get('/api/v1/relation/:id/children_node', async (req, res, next) => {
     try {
+      if (hubKeepsNodes())
+        return res
+          .status(410)
+          .send(
+            'GET /api/v1/relation/{id}/children_node is deprecated: on this hub a relation has no dynamic id. Use GET /api/v2/node/{nodeDynamicId}/child-relationships?relationName={name} (nodeDynamicId and name are given by children_relation_list / parent_relation_list)'
+          );
       let nodes;
       var node_list = [];
       const profileId = getProfileId(req);
@@ -99,7 +111,8 @@ module.exports = function (
         relation instanceof SpinalRelationPtrLst ||
         relation instanceof SpinalRelationRef
       ) {
-        nodes = await relation.getChildren();
+        // (0, false): spinal-model-graph 3.x and 4.0 answer [] to getChildren() with no argument (2.5.x: every child)
+        nodes = await relation.getChildren(0, false);
         for (let index = 0; index < nodes.length; index++) {
           // const children_node = childrensNode(nodes[index]);
           // const parent_node = await parentsNode(nodes[index]);

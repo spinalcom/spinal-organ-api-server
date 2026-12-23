@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { relationHasChild } from '../../../graphHub';
 import type { z } from 'zod';
 import { SpinalContext } from 'spinal-model-graph';
 import type { ISpinalAPIMiddleware } from '../../../../interfaces';
@@ -74,7 +75,7 @@ export async function attachChildren(
         .getElement(entry.relationType)
         ?.getElement(entry.relationName);
       const exists =
-        relation?.getChildrenIds().includes(child.getId().get()) ?? false;
+        await relationHasChild(relation, child);
       if (
         exists &&
         context &&
