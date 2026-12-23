@@ -22,7 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import { relationHasChild } from '../../../graphHub';
+import { relationByName, relationHasChild } from '../../../graphHub';
 import { SpinalContext } from 'spinal-model-graph';
 import type { ISpinalAPIMiddleware } from '../../../../interfaces';
 import { loadAndValidateNode } from '../../../loadAndValidateNode';
@@ -65,12 +65,20 @@ export async function moveNode(
       );
     context = loaded;
   }
-  const sourceRelation = source.children
-    .getElement(from.relationType)
-    ?.getElement(from.relationName);
-  const destinationRelation = destination.children
-    .getElement(to.relationType)
-    ?.getElement(to.relationName);
+  // spinal-model-graph 4: a relation is its name, whatever its type (on a converted hub every relation is PtrLst).
+  // The relations are found by name, and a change of the type alone cannot be made: the source and the
+  // destination would be the same relation, and taking the node out of the source would take it out of both.
+  if (
+    from.parentDynamicId === to.parentDynamicId &&
+    from.relationName === to.relationName &&
+    from.relationType !== to.relationType
+  )
+    throw createErrorMsgItem(
+      EApiErrorType.INVALID_REQUEST,
+      'A relation is its name: its type cannot be changed by a move under the same parent'
+    );
+  const sourceRelation = relationByName(source, from.relationName);
+  const destinationRelation = relationByName(destination, to.relationName);
   const sourceExists =
     await relationHasChild(sourceRelation, node);
   const destinationExists =

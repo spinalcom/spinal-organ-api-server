@@ -22,7 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import { relationHasChild } from '../../../graphHub';
+import { relationByName, relationHasChild } from '../../../graphHub';
 import type { z } from 'zod';
 import { SpinalContext } from 'spinal-model-graph';
 import type { ISpinalAPIMiddleware } from '../../../../interfaces';
@@ -71,9 +71,9 @@ export async function attachChildren(
           );
         context = loaded;
       }
-      const relation = parent.children
-        .getElement(entry.relationType)
-        ?.getElement(entry.relationName);
+      // spinal-model-graph 4: a relation is its name, whatever its type: a child already in the relation of that
+      // name is attached (asking for another type made addChild throw "Cannot add a child twice": a 500)
+      const relation = relationByName(parent, entry.relationName);
       const exists =
         await relationHasChild(relation, child);
       if (

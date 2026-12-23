@@ -106,6 +106,22 @@ describe("POST /api/v2/node/:parentId/children", () => {
     expect(await fixture.room.getChildren("hasSensor")).to.have.length(1);
   });
 
+  for (const relationType of ["LstPtr", "Ref"]) {
+    it(`finds a child already in the relation of that name under another type (${relationType}) attached`, async () => {
+      // spinal-model-graph 4: a relation is its name, whatever its type
+      await fixture.room.addChild(fixture.equipment, "hasSensor", "PtrLst");
+      const response = await request(fixture.app)
+        .post(path())
+        .send({ children: [{ ...entry(), relationType }] })
+        .expect(200);
+      expect(response.body.data[0].status).to.equal("alreadyAttached");
+      expect(response.body.error).to.equal(undefined);
+      expect(await fixture.room.getChildren("hasSensor")).to.deep.equal([
+        fixture.equipment,
+      ]);
+    });
+  }
+
   it("rejects adding context membership to an existing edge without mutating it", async () => {
     const context = new SpinalContext("Other", "context");
     fixture.register(context);

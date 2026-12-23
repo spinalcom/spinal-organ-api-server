@@ -43,9 +43,9 @@ async function attachChildren(middleware, profileId, parentId, children) {
                     throw (0, createErrorMsgItem_1.createErrorMsgItem)(EApiErrorType_1.EApiErrorType.INVALID_LOAD_NODE_TYPE, `Node ${entry.contextDynamicId} is not a SpinalContext`);
                 context = loaded;
             }
-            const relation = parent.children
-                .getElement(entry.relationType)
-                ?.getElement(entry.relationName);
+            // spinal-model-graph 4: a relation is its name, whatever its type: a child already in the relation of that
+            // name is attached (asking for another type made addChild throw "Cannot add a child twice": a 500)
+            const relation = (0, graphHub_1.relationByName)(parent, entry.relationName);
             const exists = await (0, graphHub_1.relationHasChild)(relation, child);
             if (exists &&
                 context &&

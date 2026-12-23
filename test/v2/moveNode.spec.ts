@@ -134,7 +134,8 @@ describe("POST v2 node move", () => {
     expect(await sourceChildren()).to.deep.equal([node]);
   });
 
-  it("can change the name or type under the same parent using exact names", async () => {
+  it("can change the name under the same parent using exact names", async () => {
+    // (a change of the type alone: refused, below; spinal-model-graph 4 has one relation per name)
     await attachSource();
     const payload = body();
     payload.to = { ...payload.from, relationName: " monitors,exact " };
@@ -143,22 +144,23 @@ describe("POST v2 node move", () => {
     expect(await fixture.room.getChildren(" monitors,exact ")).to.deep.equal([
       node,
     ]);
-    payload.from = { ...payload.to };
-    payload.to.relationType = "Ref";
-    await request(fixture.app).post(path()).send(payload).expect(200);
-    expect(
-      await fixture.room.children
-        .getElement("PtrLst")
-        .getElement(" monitors,exact ")
-        .getChildren(0, false)
-    ).to.deep.equal([]);
-    expect(
-      await fixture.room.children
-        .getElement("Ref")
-        .getElement(" monitors,exact ")
-        .getChildren(0, false)
-    ).to.deep.equal([node]);
   });
+
+  for (const toType of ["LstPtr", "Ref"]) {
+    it(`refuses a change of the type alone (PtrLst to ${toType}) under the same parent and keeps the link`, async () => {
+      // spinal-model-graph 4: a relation is its name, whatever its type; such a move cannot be made, and must not
+      // take the node out of its relation
+      await attachSource();
+      const payload = body();
+      payload.to = { ...payload.from, relationType: toType };
+      const response = await request(fixture.app)
+        .post(path())
+        .send(payload)
+        .expect(400);
+      expect(response.body.message).to.match(/relation is its name/);
+      expect(await sourceChildren()).to.deep.equal([node]);
+    });
+  }
 
   it("preserves data, descendants, unrelated parents and old context memberships", async () => {
     await fixture.room.addChildInContext(

@@ -44,12 +44,15 @@ async function moveNode(middleware, profileId, nodeId, { from, to }) {
             throw (0, createErrorMsgItem_1.createErrorMsgItem)(EApiErrorType_1.EApiErrorType.INVALID_LOAD_NODE_TYPE, 'contextDynamicId must identify a SpinalContext');
         context = loaded;
     }
-    const sourceRelation = source.children
-        .getElement(from.relationType)
-        ?.getElement(from.relationName);
-    const destinationRelation = destination.children
-        .getElement(to.relationType)
-        ?.getElement(to.relationName);
+    // spinal-model-graph 4: a relation is its name, whatever its type (on a converted hub every relation is PtrLst).
+    // The relations are found by name, and a change of the type alone cannot be made: the source and the
+    // destination would be the same relation, and taking the node out of the source would take it out of both.
+    if (from.parentDynamicId === to.parentDynamicId &&
+        from.relationName === to.relationName &&
+        from.relationType !== to.relationType)
+        throw (0, createErrorMsgItem_1.createErrorMsgItem)(EApiErrorType_1.EApiErrorType.INVALID_REQUEST, 'A relation is its name: its type cannot be changed by a move under the same parent');
+    const sourceRelation = (0, graphHub_1.relationByName)(source, from.relationName);
+    const destinationRelation = (0, graphHub_1.relationByName)(destination, to.relationName);
     const sourceExists = await (0, graphHub_1.relationHasChild)(sourceRelation, node);
     const destinationExists = await (0, graphHub_1.relationHasChild)(destinationRelation, node);
     if (destinationExists &&
