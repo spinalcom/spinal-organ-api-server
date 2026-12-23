@@ -21,6 +21,7 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+import { settleChanges } from '../../../utilities/graphHub';
 import { SpinalContext, SpinalNode, SpinalGraphService } from 'spinal-env-viewer-graph-service'
 import { FileSystem } from 'spinal-core-connectorjs_type';
 // import spinalAPIMiddleware from '../../../spinalAPIMiddleware';
@@ -80,6 +81,7 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
 
       const note = await serviceDocumentation.addNote(ticket, user, req.body.note)
       const elementNote = await note.element.load()
+      await settleChanges(); // a hub that keeps its nodes: the ids of the new nodes are known once it answered
       var info = {
         dynamicId: note._server_id,
         staticId: note.getId().get(),

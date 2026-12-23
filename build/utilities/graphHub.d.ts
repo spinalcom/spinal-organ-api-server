@@ -31,10 +31,16 @@ export declare function pageOfQuery(req: express.Request): {
     offset?: number;
     limit?: number;
 };
-/**
- * Express middleware: a request that may change links (any method but GET, HEAD, OPTIONS) answers only once the
- * hub took the changes of links made meanwhile (graphSettled of spinal-model-graph). A change the hub refused (a
- * child another program added meanwhile...) was taken back in this program: the answer is then 409 with what was
- * refused and the answer the route gave. On a hub that was not converted graphSettled has nothing to wait for.
- */
 export declare function settleGraphChanges(req: express.Request, res: express.Response, next: express.NextFunction): void;
+/**
+ * Waits until the hub answered the changes of links made so far (a hub that keeps its nodes as models of the hub):
+ * a node created by them has its dynamic id afterwards. On a hub that was not converted there is nothing to wait for.
+ * The changes the hub refused are logged and stay for the answer of the request (settleGraphChanges: 409).
+ */
+export declare function settleChanges(): Promise<void>;
+/**
+ * The new context into the graph of the profile. In this program the graph of the profile is the graph itself, where
+ * the context was already added: addContext then refused ("Cannot add a child twice"), out of the request when it
+ * was not awaited, which stopped the process (every stack, also before the graph library 4.0).
+ */
+export declare function addContextToProfileGraph(userGraph: any, context: SpinalNode<any>): Promise<void>;

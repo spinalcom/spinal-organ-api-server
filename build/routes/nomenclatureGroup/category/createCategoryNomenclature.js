@@ -23,6 +23,8 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
+// import spinalAPIMiddleware from '../../../spinalAPIMiddleware';
+const graphHub_1 = require("../../../utilities/graphHub");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const spinal_env_viewer_plugin_nomenclature_service_1 = require("spinal-env-viewer-plugin-nomenclature-service");
 const requestUtilities_1 = require("../../../utilities/requestUtilities");
@@ -73,6 +75,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
             spinal_env_viewer_graph_service_1.SpinalGraphService._addNode(context);
             if (context.getType().get() === "AttributeConfigurationGroupContext") {
                 const category = await spinal_env_viewer_plugin_nomenclature_service_1.spinalNomenclatureService.createCategory(req.body.categoryName, req.body.iconName, context.getId().get());
+                await (0, graphHub_1.settleChanges)(); // a hub that keeps its nodes: the ids of the new nodes are known once it answered
                 var info = {
                     dynamicId: category._server_id,
                     staticId: category.getId().get(),

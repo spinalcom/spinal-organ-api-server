@@ -21,6 +21,7 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+import { settleChanges } from '../../../utilities/graphHub';
 import {
   SpinalContext,
   SpinalNode,
@@ -207,6 +208,7 @@ module.exports = function (
         linkedTicket.id
       );
       await awaitSync(realNodeTicket);
+      await settleChanges(); // a hub that keeps its nodes: the ids of the new nodes are known once it answered
       const info = {
         dynamicId: realNodeTicket._server_id,
         staticId: realNodeTicket.getId().get(),

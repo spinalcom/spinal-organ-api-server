@@ -23,6 +23,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
+const graphHub_1 = require("../../../utilities/graphHub");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const spinal_env_viewer_task_service_1 = require("spinal-env-viewer-task-service");
 const spinal_service_ticket_1 = require("spinal-service-ticket");
@@ -143,6 +144,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
                     const result = await spinal_env_viewer_task_service_1.SpinalEventService.createEvent(context.id.get(), group.id.get(), node.getId().get(), eventInfo, user);
                     const ticketCreated = spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(result.id.get());
                     console.log(ticketCreated._server_id);
+                    await (0, graphHub_1.settleChanges)(); // a hub that keeps its nodes: the ids of the new nodes are known once it answered
                     var info = {
                         dynamicId: ticketCreated._server_id,
                         staticId: ticketCreated.getId().get(),

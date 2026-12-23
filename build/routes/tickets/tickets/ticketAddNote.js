@@ -23,6 +23,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+const graphHub_1 = require("../../../utilities/graphHub");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const spinal_env_viewer_plugin_documentation_service_1 = require("spinal-env-viewer-plugin-documentation-service");
 const requestUtilities_1 = require("../../../utilities/requestUtilities");
@@ -71,6 +72,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
             const user = { username: "admin", userId: 168 };
             const note = await spinal_env_viewer_plugin_documentation_service_1.serviceDocumentation.addNote(ticket, user, req.body.note);
             const elementNote = await note.element.load();
+            await (0, graphHub_1.settleChanges)(); // a hub that keeps its nodes: the ids of the new nodes are known once it answered
             var info = {
                 dynamicId: note._server_id,
                 staticId: note.getId().get(),

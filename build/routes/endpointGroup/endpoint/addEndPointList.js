@@ -102,7 +102,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
                             //@ts-ignore
                             spinal_env_viewer_graph_service_1.SpinalGraphService._addNode(realNode);
                             if (realNode.getType().get() === 'BmsEndpoint') {
-                                spinal_env_viewer_plugin_group_manager_service_1.default.linkElementToGroup(context.getId().get(), group.getId().get(), realNode.getId().get());
+                                await spinal_env_viewer_plugin_group_manager_service_1.default.linkElementToGroup(context.getId().get(), group.getId().get(), realNode.getId().get());
                             }
                             else {
                                 res.status(400).send('one of nodes is not type of BIMObject');

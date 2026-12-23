@@ -23,6 +23,7 @@
  */
 
 // import spinalAPIMiddleware from '../../../spinalAPIMiddleware';
+import { settleChanges, addContextToProfileGraph } from '../../../utilities/graphHub';
 import * as express from 'express';
 import { NetworkService, ConfigService } from 'spinal-model-bmsnetwork'
 import getInstance from "../networkService";
@@ -81,8 +82,9 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
 
       const profileId = getProfileId(req);
       const userGraph = await spinalAPIMiddleware.getProfileGraph(profileId);
-      await userGraph.addContext(context);
+      await addContextToProfileGraph(userGraph, context);
 
+      await settleChanges(); // a hub that keeps its nodes: the ids of the new nodes are known once it answered
       const result = {
         context: {
           ...(context.info.get()),

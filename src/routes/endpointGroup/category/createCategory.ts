@@ -77,7 +77,7 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
       //@ts-ignore
       SpinalGraphService._addNode(context)
       if (context.getType().get() === "BmsEndpointGroupContext") {
-        groupManagerService.addCategory(context.getId().get(), req.body.categoryName, req.body.iconName)
+        await groupManagerService.addCategory(context.getId().get(), req.body.categoryName, req.body.iconName)
       } else {
         res.status(400).send("node is not type of BmsEndpointGroupContext ");
       }

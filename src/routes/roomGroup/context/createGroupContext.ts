@@ -23,6 +23,7 @@
  */
 
 // import spinalAPIMiddleware from '../../../spinalAPIMiddleware';
+import { settleChanges, addContextToProfileGraph } from '../../../utilities/graphHub';
 import * as express from 'express';
 import groupManagerService from "spinal-env-viewer-plugin-group-manager-service"
 import { SpinalContext, SpinalNode, SpinalGraphService } from 'spinal-env-viewer-graph-service'
@@ -71,8 +72,9 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
 
       const context = await groupManagerService.createGroupContext(req.body.contextName, ROOM_TYPE)
 
-      userGraph.addContext(context);
+      await addContextToProfileGraph(userGraph, context);
 
+      await settleChanges(); // a hub that keeps its nodes: the ids of the new nodes are known once it answered
       res.status(200).json({
         name: context.getName().get(),
         staticId: context.getId().get(),

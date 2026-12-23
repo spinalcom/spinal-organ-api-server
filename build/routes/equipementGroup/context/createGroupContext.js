@@ -23,6 +23,8 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
+// import spinalAPIMiddleware from '../../../spinalAPIMiddleware';
+const graphHub_1 = require("../../../utilities/graphHub");
 const spinal_env_viewer_plugin_group_manager_service_1 = require("spinal-env-viewer-plugin-group-manager-service");
 const constants_1 = require("spinal-env-viewer-context-geographic-service/build/constants");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
@@ -64,7 +66,8 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
             const graph = await spinalAPIMiddleware.getGraph();
             await spinal_env_viewer_graph_service_1.SpinalGraphService.setGraph(graph);
             const context = await spinal_env_viewer_plugin_group_manager_service_1.default.createGroupContext(req.body.contextName, constants_1.EQUIPMENT_TYPE);
-            userGraph.addContext(context);
+            await (0, graphHub_1.addContextToProfileGraph)(userGraph, context);
+            await (0, graphHub_1.settleChanges)(); // a hub that keeps its nodes: the ids of the new nodes are known once it answered
             res.status(200).json({
                 name: context.getName().get(),
                 staticId: context.getId().get(),

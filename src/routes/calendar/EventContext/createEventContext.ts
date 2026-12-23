@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { addContextToProfileGraph } from '../../../utilities/graphHub';
 import { SpinalContext, SpinalNode, SpinalGraphService } from 'spinal-env-viewer-graph-service'
 // import spinalAPIMiddleware from '../../../spinalAPIMiddleware';
 import * as express from 'express';
@@ -80,7 +81,7 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
       const info = await SpinalEventService.createEventContext(req.body.contextName, steps);
       const context = SpinalGraphService.getRealNode(info.id.get());
 
-      userGraph.addContext(context);
+      await addContextToProfileGraph(userGraph, context);
 
       res.status(200).json({
         name: context.getName().get(),

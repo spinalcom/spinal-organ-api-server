@@ -23,6 +23,8 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
+// import spinalAPIMiddleware from '../../../spinalAPIMiddleware';
+const graphHub_1 = require("../../../utilities/graphHub");
 const networkService_1 = require("../networkService");
 const requestUtilities_1 = require("../../../utilities/requestUtilities");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
@@ -70,7 +72,8 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
             const network = spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(networkId);
             const profileId = (0, requestUtilities_1.getProfileId)(req);
             const userGraph = await spinalAPIMiddleware.getProfileGraph(profileId);
-            await userGraph.addContext(context);
+            await (0, graphHub_1.addContextToProfileGraph)(userGraph, context);
+            await (0, graphHub_1.settleChanges)(); // a hub that keeps its nodes: the ids of the new nodes are known once it answered
             const result = {
                 context: {
                     ...(context.info.get()),

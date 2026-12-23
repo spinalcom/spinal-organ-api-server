@@ -23,6 +23,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+const graphHub_1 = require("../../../utilities/graphHub");
 const spinal_service_ticket_1 = require("spinal-service-ticket");
 const requestUtilities_1 = require("../../../utilities/requestUtilities");
 module.exports = function (logger, app, spinalAPIMiddleware) {
@@ -66,7 +67,8 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
             }
             if (req.body.nameWorkflow !== "string") {
                 const context = await spinal_service_ticket_1.serviceTicketPersonalized.createContext(req.body.nameWorkflow, []);
-                await userGraph.addContext(context);
+                await (0, graphHub_1.addContextToProfileGraph)(userGraph, context);
+                await (0, graphHub_1.settleChanges)(); // a hub that keeps its nodes: the ids of the new nodes are known once it answered
                 return res.status(200).json({
                     name: context.getName().get(),
                     type: context.getType().get(),

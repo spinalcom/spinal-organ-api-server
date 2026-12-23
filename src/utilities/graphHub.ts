@@ -139,16 +139,34 @@ export function pageOfQuery(req: express.Request): { offset?: number; limit?: nu
  * child another program added meanwhile...) was taken back in this program: the answer is then 409 with what was
  * refused and the answer the route gave. On a hub that was not converted graphSettled has nothing to wait for.
  */
+/** refused changes met by settleChanges() inside a route, given to the answer by settleGraphChanges */
+const pendingRefused: { what: string }[] = [];
+
 export function settleGraphChanges(req: express.Request, res: express.Response, next: express.NextFunction) {
   if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
   const send = res.send.bind(res);
   let settled = false;
+  let waiting = false;
+  const sendOnce = (b: any) => {
+    waiting = false;
+    if (res.headersSent) return;
+    send(b);
+  };
   (<any>res).send = function (body?: any) {
-    if (settled) return send(body);
+    if (settled) {
+      // (a route that answers twice: the first answer is kept, as express would, without stopping the process)
+      if (!res.headersSent && !waiting) return send(body);
+      console.warn(`[graph] ${req.method} ${req.path}: a second answer was dropped`);
+      return res;
+    }
     settled = true;
+    waiting = true;
     graphSettled()
-      .then((refused) => {
-        if (!refused || refused.length === 0 || res.statusCode >= 400) return send(body);
+      .then((later) => {
+        // (graphSettled gives the refusals of the whole program since its last call: with requests at the same time
+        // one of them may carry the refusal of another)
+        const refused = pendingRefused.splice(0).concat(later || []);
+        if (!refused || refused.length === 0 || res.statusCode >= 400) return sendOnce(body);
         const what = refused.map((r) => r.what);
         console.warn(`[graph] ${req.method} ${req.path}: the hub refused ${what.length} change(s) of links`);
         res.status(409);
@@ -163,7 +181,7 @@ export function settleGraphChanges(req: express.Request, res: express.Response, 
         } else if (Buffer.isBuffer(body)) {
           result = undefined;
         }
-        return send(
+        return sendOnce(
           JSON.stringify({
             message: 'the hub refused a change of links: it was taken back',
             refused: what,
@@ -173,9 +191,40 @@ export function settleGraphChanges(req: express.Request, res: express.Response, 
       })
       .catch((e) => {
         console.error('[graph] graphSettled failed', e?.message || e);
-        send(body);
+        sendOnce(body);
       });
     return res;
   };
   next();
+}
+
+/**
+ * Waits until the hub answered the changes of links made so far (a hub that keeps its nodes as models of the hub):
+ * a node created by them has its dynamic id afterwards. On a hub that was not converted there is nothing to wait for.
+ * The changes the hub refused are logged and stay for the answer of the request (settleGraphChanges: 409).
+ */
+export async function settleChanges(): Promise<void> {
+  try {
+    const refused = await graphSettled();
+    if (refused && refused.length) {
+      pendingRefused.push(...refused);
+      console.warn(`[graph] the hub refused ${refused.length} change(s) of links`);
+    }
+  } catch (e) {
+    console.error('[graph] graphSettled failed', e?.message || e);
+  }
+}
+
+/**
+ * The new context into the graph of the profile. In this program the graph of the profile is the graph itself, where
+ * the context was already added: addContext then refused ("Cannot add a child twice"), out of the request when it
+ * was not awaited, which stopped the process (every stack, also before the graph library 4.0).
+ */
+export async function addContextToProfileGraph(userGraph: any, context: SpinalNode<any>): Promise<void> {
+  if (!userGraph) return;
+  try {
+    await userGraph.addContext(context);
+  } catch (e) {
+    if (!/twice/.test(String(e?.message))) throw e;
+  }
 }

@@ -23,7 +23,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.settleGraphChanges = exports.pageOfQuery = exports.relationChildren = exports.relationByName = exports.relationOwnerId = exports.relationDynamicId = exports.nodeByStaticId = exports.hubKeepsNodes = void 0;
+exports.addContextToProfileGraph = exports.settleChanges = exports.settleGraphChanges = exports.pageOfQuery = exports.relationChildren = exports.relationByName = exports.relationOwnerId = exports.relationDynamicId = exports.nodeByStaticId = exports.hubKeepsNodes = void 0;
 const spinal_model_graph_1 = require("spinal-model-graph");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 /** the hub keeps its nodes as models of the hub (a converted hub) */
@@ -130,19 +130,37 @@ exports.pageOfQuery = pageOfQuery;
  * child another program added meanwhile...) was taken back in this program: the answer is then 409 with what was
  * refused and the answer the route gave. On a hub that was not converted graphSettled has nothing to wait for.
  */
+/** refused changes met by settleChanges() inside a route, given to the answer by settleGraphChanges */
+const pendingRefused = [];
 function settleGraphChanges(req, res, next) {
     if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS')
         return next();
     const send = res.send.bind(res);
     let settled = false;
+    let waiting = false;
+    const sendOnce = (b) => {
+        waiting = false;
+        if (res.headersSent)
+            return;
+        send(b);
+    };
     res.send = function (body) {
-        if (settled)
-            return send(body);
-        settled = true;
-        (0, spinal_model_graph_1.graphSettled)()
-            .then((refused) => {
-            if (!refused || refused.length === 0 || res.statusCode >= 400)
+        if (settled) {
+            // (a route that answers twice: the first answer is kept, as express would, without stopping the process)
+            if (!res.headersSent && !waiting)
                 return send(body);
+            console.warn(`[graph] ${req.method} ${req.path}: a second answer was dropped`);
+            return res;
+        }
+        settled = true;
+        waiting = true;
+        (0, spinal_model_graph_1.graphSettled)()
+            .then((later) => {
+            // (graphSettled gives the refusals of the whole program since its last call: with requests at the same time
+            // one of them may carry the refusal of another)
+            const refused = pendingRefused.splice(0).concat(later || []);
+            if (!refused || refused.length === 0 || res.statusCode >= 400)
+                return sendOnce(body);
             const what = refused.map((r) => r.what);
             console.warn(`[graph] ${req.method} ${req.path}: the hub refused ${what.length} change(s) of links`);
             res.status(409);
@@ -159,7 +177,7 @@ function settleGraphChanges(req, res, next) {
             else if (Buffer.isBuffer(body)) {
                 result = undefined;
             }
-            return send(JSON.stringify({
+            return sendOnce(JSON.stringify({
                 message: 'the hub refused a change of links: it was taken back',
                 refused: what,
                 result,
@@ -167,11 +185,46 @@ function settleGraphChanges(req, res, next) {
         })
             .catch((e) => {
             console.error('[graph] graphSettled failed', e?.message || e);
-            send(body);
+            sendOnce(body);
         });
         return res;
     };
     next();
 }
 exports.settleGraphChanges = settleGraphChanges;
+/**
+ * Waits until the hub answered the changes of links made so far (a hub that keeps its nodes as models of the hub):
+ * a node created by them has its dynamic id afterwards. On a hub that was not converted there is nothing to wait for.
+ * The changes the hub refused are logged and stay for the answer of the request (settleGraphChanges: 409).
+ */
+async function settleChanges() {
+    try {
+        const refused = await (0, spinal_model_graph_1.graphSettled)();
+        if (refused && refused.length) {
+            pendingRefused.push(...refused);
+            console.warn(`[graph] the hub refused ${refused.length} change(s) of links`);
+        }
+    }
+    catch (e) {
+        console.error('[graph] graphSettled failed', e?.message || e);
+    }
+}
+exports.settleChanges = settleChanges;
+/**
+ * The new context into the graph of the profile. In this program the graph of the profile is the graph itself, where
+ * the context was already added: addContext then refused ("Cannot add a child twice"), out of the request when it
+ * was not awaited, which stopped the process (every stack, also before the graph library 4.0).
+ */
+async function addContextToProfileGraph(userGraph, context) {
+    if (!userGraph)
+        return;
+    try {
+        await userGraph.addContext(context);
+    }
+    catch (e) {
+        if (!/twice/.test(String(e?.message)))
+            throw e;
+    }
+}
+exports.addContextToProfileGraph = addContextToProfileGraph;
 //# sourceMappingURL=graphHub.js.map

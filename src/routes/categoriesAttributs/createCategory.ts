@@ -74,7 +74,7 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
       const profileId = getProfileId(req);
       const node: SpinalNode<any> = await spinalAPIMiddleware.load(parseInt(req.params.id, 10), profileId)
       const categoryName = req.body.categoryName
-      serviceDocumentation.addCategoryAttribute(node, categoryName);
+      await serviceDocumentation.addCategoryAttribute(node, categoryName);
     } catch (error) {
 
       if (error.code && error.message) return res.status(error.code).send(error.message);

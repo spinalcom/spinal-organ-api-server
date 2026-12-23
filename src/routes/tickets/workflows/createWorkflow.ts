@@ -21,6 +21,7 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+import { settleChanges, addContextToProfileGraph } from '../../../utilities/graphHub';
 import { serviceTicketPersonalized } from 'spinal-service-ticket';
 // import spinalAPIMiddleware from '../../../spinalAPIMiddleware';
 import * as express from 'express';
@@ -71,8 +72,9 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
 
       if (req.body.nameWorkflow !== "string") {
         const context = await serviceTicketPersonalized.createContext(req.body.nameWorkflow, []);
-        await userGraph.addContext(context);
+        await addContextToProfileGraph(userGraph, context);
 
+        await settleChanges(); // a hub that keeps its nodes: the ids of the new nodes are known once it answered
         return res.status(200).json({
           name: context.getName().get(),
           type: context.getType().get(),

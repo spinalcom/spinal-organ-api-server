@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { settleChanges } from '../../utilities/graphHub';
 import * as express from 'express';
 import { CreateNode } from './interfacesNodes';
 import { getProfileId } from '../../utilities/requestUtilities';
@@ -92,6 +93,7 @@ module.exports = function (
       } else {
         await SpinalGraphService.addChild(parent.info.id.get(), node, parentToChildRelationName, parentToChildRelationType);
       }
+      await settleChanges(); // a hub that keeps its nodes: the ids of the new nodes are known once it answered
       const realNode = SpinalGraphService.getRealNode(node);
       let serverId = realNode._server_id;
       let count = 5;

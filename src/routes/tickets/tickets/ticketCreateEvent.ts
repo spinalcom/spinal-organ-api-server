@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { settleChanges } from '../../../utilities/graphHub';
 import { SpinalContext, SpinalNode, SpinalGraphService } from 'spinal-env-viewer-graph-service'
 // import spinalAPIMiddleware from '../../../spinalAPIMiddleware';
 import * as express from 'express';
@@ -169,6 +170,7 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
           const ticketCreated = SpinalGraphService.getRealNode(result.id.get());
           console.log(ticketCreated._server_id);
 
+          await settleChanges(); // a hub that keeps its nodes: the ids of the new nodes are known once it answered
           var info = {
             dynamicId: ticketCreated._server_id,
             staticId: ticketCreated.getId().get(),
