@@ -233,7 +233,8 @@ function APIServer(
   );
   // useLogger(app, ["1", "true", "yes"].includes((process.env.LOG_BODY || "").toLowerCase()));
 
-  // changes of links confirmed by the hub before the answer of a request that writes (graphSettled)
+  // changes of links confirmed by the hub before the answer of a request that writes (graphSettled); such a request
+  // waits for the hub at most HUB_WRITE_TIMEOUT seconds, then 504 (reads are not limited)
   app.use('/api', settleGraphChanges);
   routes(logger, app, spinalAPIMiddleware);
 

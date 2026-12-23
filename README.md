@@ -192,6 +192,14 @@ it has in memory, keeping their instances. It needs a version of the connector
 with the reconnection (see "Connection to the hub" in its README) ; older ones
 exit the organ, which then loads everything again after its restart.
 
+A request that writes (any method but `GET`, `HEAD`, `OPTIONS`) answers once the
+hub took its changes. It waits for the hub at most `HUB_WRITE_TIMEOUT` seconds
+(default `30`, `0` = no limit), counted once its body is read : then it answers
+`504` with a message saying the change was sent and may still be applied (read
+the data again before sending it again), and the organ logs it. What comes later
+(the answer of the route, the confirmation or a refusal of the hub) is logged,
+not sent. Reads are not limited.
+
 `GET /api/v1/hubStatus` returns the state of that connection without asking the
 hub : `200` while the organ reaches the hub (`connected`, `resyncing`), `503`
 otherwise (`connecting`, `disconnected`, `reconnecting`, `closed`), for an uptime

@@ -133,70 +133,157 @@ export function pageOfQuery(req: express.Request): { offset?: number; limit?: nu
   return { offset, limit };
 }
 
+/** refused changes met by settleChanges() inside a route, given to the answer by settleGraphChanges */
+const pendingRefused: { what: string }[] = [];
+
+/** HUB_WRITE_TIMEOUT when it is not set: seconds */
+export const DEFAULT_HUB_WRITE_TIMEOUT = 30;
+let warnedTimeout: string | undefined;
+
+/**
+ * The time a request that writes may wait for the hub, in ms, from HUB_WRITE_TIMEOUT (seconds, decimals allowed):
+ * 0 = no limit. Not set: 30 s. A value that is not a number of seconds (0 or more) gives the default, logged once.
+ */
+export function hubWriteTimeoutMs(value: string | undefined = process.env.HUB_WRITE_TIMEOUT): number {
+  const text = (value ?? '').trim();
+  let seconds = text === '' ? DEFAULT_HUB_WRITE_TIMEOUT : Number(text);
+  if (!Number.isFinite(seconds) || seconds < 0) {
+    if (warnedTimeout !== text) {
+      warnedTimeout = text;
+      console.warn(`[graph] HUB_WRITE_TIMEOUT must be a number of seconds (0 = no limit): ${DEFAULT_HUB_WRITE_TIMEOUT} s used`);
+    }
+    seconds = DEFAULT_HUB_WRITE_TIMEOUT;
+  }
+  // (setTimeout takes at most 2^31 - 1 ms, about 24 days)
+  return Math.min(Math.round(seconds * 1000), 2147483647);
+}
+
+export interface ISettleGraphChangesOptions {
+  /** waits for the hub; graphSettled of spinal-model-graph by default (tests give their own) */
+  settle?: () => Promise<{ what: string }[] | void>;
+  /** the limit in ms (0 = none); HUB_WRITE_TIMEOUT, read at each request, by default */
+  timeoutMs?: () => number;
+}
+
 /**
  * Express middleware: a request that may change links (any method but GET, HEAD, OPTIONS) answers only once the
  * hub took the changes of links made meanwhile (graphSettled of spinal-model-graph). A change the hub refused (a
  * child another program added meanwhile...) was taken back in this program: the answer is then 409 with what was
  * refused and the answer the route gave. On a hub that was not converted graphSettled has nothing to wait for.
+ *
+ * Such a request waits for the hub at most HUB_WRITE_TIMEOUT seconds (30 by default), counted from the moment it
+ * reaches the routes (its body read), wherever it waits (inside the route, or for the confirmation of its answer):
+ * then it is answered 504, the change was sent and may still be applied, and it is logged. What comes after (the
+ * answer of the route, the confirmation or refusal of the hub) is logged, never sent. Reads are not limited.
  */
-/** refused changes met by settleChanges() inside a route, given to the answer by settleGraphChanges */
-const pendingRefused: { what: string }[] = [];
-
-export function settleGraphChanges(req: express.Request, res: express.Response, next: express.NextFunction) {
-  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
-  const send = res.send.bind(res);
-  let settled = false;
-  let waiting = false;
-  const sendOnce = (b: any) => {
-    waiting = false;
-    if (res.headersSent) return;
-    send(b);
-  };
-  (<any>res).send = function (body?: any) {
-    if (settled) {
-      // (a route that answers twice: the first answer is kept, as express would, without stopping the process)
-      if (!res.headersSent && !waiting) return send(body);
-      console.warn(`[graph] ${req.method} ${req.path}: a second answer was dropped`);
-      return res;
-    }
-    settled = true;
-    waiting = true;
-    graphSettled()
-      .then((later) => {
-        // (graphSettled gives the refusals of the whole program since its last call: with requests at the same time
-        // one of them may carry the refusal of another)
-        const refused = pendingRefused.splice(0).concat(later || []);
-        if (!refused || refused.length === 0 || res.statusCode >= 400) return sendOnce(body);
-        const what = refused.map((r) => r.what);
-        console.warn(`[graph] ${req.method} ${req.path}: the hub refused ${what.length} change(s) of links`);
-        res.status(409);
+export function createSettleGraphChanges(options: ISettleGraphChangesOptions = {}): express.RequestHandler {
+  const settle = options.settle ?? graphSettled;
+  const timeoutOf = options.timeoutMs ?? (() => hubWriteTimeoutMs());
+  return function settleGraphChanges(req: express.Request, res: express.Response, next: express.NextFunction) {
+    if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+    const what = `${req.method} ${req.originalUrl.split('?')[0]}`;
+    const send = res.send.bind(res);
+    const started = Date.now();
+    let settled = false;
+    let waiting = false;
+    let timedOut = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = () => {
+      if (timer !== undefined) clearTimeout(timer);
+      timer = undefined;
+    };
+    const sendOnce = (b: any) => {
+      waiting = false;
+      stop();
+      if (res.headersSent) return;
+      send(b);
+    };
+    const limit = timeoutOf();
+    if (limit > 0) {
+      timer = setTimeout(() => {
+        timer = undefined;
+        // (an answer already on its way: res.end, a stream)
+        if (res.headersSent) return;
+        timedOut = true;
+        waiting = false;
+        const seconds = limit / 1000;
+        console.warn(
+          `[graph] ${what}: no confirmation of the hub within ${seconds} s (HUB_WRITE_TIMEOUT), answered 504; the change may still be applied`
+        );
+        res.status(504);
         res.type('json');
-        let result = body;
-        if (typeof body === 'string') {
-          try {
-            result = JSON.parse(body);
-          } catch (e) {
-            result = body;
-          }
-        } else if (Buffer.isBuffer(body)) {
-          result = undefined;
-        }
-        return sendOnce(
+        send(
           JSON.stringify({
-            message: 'the hub refused a change of links: it was taken back',
-            refused: what,
-            result,
+            message:
+              `The hub did not confirm the change within ${seconds} s. The change was sent and may still be applied: ` +
+              'read the data again before sending it again.',
+            timeout: seconds,
           })
         );
-      })
-      .catch((e) => {
-        console.error('[graph] graphSettled failed', e?.message || e);
-        sendOnce(body);
-      });
-    return res;
+      }, limit);
+      // (answered, or the client went away: nothing to limit any more)
+      res.on('finish', stop);
+      res.on('close', stop);
+    }
+    (<any>res).send = function (body?: any) {
+      if (timedOut) {
+        console.warn(`[graph] ${what}: the answer of the route ${Date.now() - started} ms after the start was dropped (answered 504)`);
+        return res;
+      }
+      if (settled) {
+        // (a route that answers twice: the first answer is kept, as express would, without stopping the process)
+        if (!res.headersSent && !waiting) return send(body);
+        console.warn(`[graph] ${what}: a second answer was dropped`);
+        return res;
+      }
+      settled = true;
+      waiting = true;
+      settle()
+        .then((later) => {
+          // (graphSettled gives the refusals of the whole program since its last call: with requests at the same time
+          // one of them may carry the refusal of another)
+          const refused = pendingRefused.splice(0).concat(later || []);
+          if (timedOut) {
+            const after = `${Date.now() - started} ms after the start (answered 504)`;
+            if (refused.length === 0) console.warn(`[graph] ${what}: the hub confirmed the changes of links ${after}`);
+            else console.warn(`[graph] ${what}: the hub refused ${refused.length} change(s) of links ${after}: ${refused.map((r) => r.what).join('; ')}`);
+            return;
+          }
+          if (!refused || refused.length === 0 || res.statusCode >= 400) return sendOnce(body);
+          const whatRefused = refused.map((r) => r.what);
+          console.warn(`[graph] ${what}: the hub refused ${whatRefused.length} change(s) of links`);
+          res.status(409);
+          res.type('json');
+          let result = body;
+          if (typeof body === 'string') {
+            try {
+              result = JSON.parse(body);
+            } catch (e) {
+              result = body;
+            }
+          } else if (Buffer.isBuffer(body)) {
+            result = undefined;
+          }
+          return sendOnce(
+            JSON.stringify({
+              message: 'the hub refused a change of links: it was taken back',
+              refused: whatRefused,
+              result,
+            })
+          );
+        })
+        .catch((e) => {
+          console.error('[graph] graphSettled failed', e?.message || e);
+          if (!timedOut) sendOnce(body);
+        });
+      return res;
+    };
+    next();
   };
-  next();
 }
+
+/** createSettleGraphChanges with graphSettled and HUB_WRITE_TIMEOUT */
+export const settleGraphChanges = createSettleGraphChanges();
 
 /**
  * Waits until the hub answered the changes of links made so far (a hub that keeps its nodes as models of the hub):

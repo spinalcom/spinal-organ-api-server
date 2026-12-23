@@ -14,6 +14,7 @@ REQUESTS_PORT="XXXX"                  # REQUIRED | listening port
 LOG_BODY=0                            # 1 | true | yes = log request bodies | default off
 MULTIPLE_ROUTE_IDS_LIMIT=1000         # max ids per multiple route | default 1000
 MULTIPLE_TIMESERIES_IDS_LIMIT=1000    # max ids per multiple timeseries route | default 1000
+HUB_WRITE_TIMEOUT=30                  # seconds a request that writes waits for the hub, then 504 | 0 = no limit | default 30
 # WRITE_SWAGGER_START=true            # debug : write swagger-spec.json at start
 
 # Monitoring
