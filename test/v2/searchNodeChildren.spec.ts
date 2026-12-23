@@ -48,6 +48,16 @@ describe('POST /api/v2/node/children/search', () => {
     await parentA.addChild(c3, 'hasOther', SPINAL_RELATION_PTR_LST_TYPE);
     await parentB.addChild(c2, 'hasItem', SPINAL_RELATION_PTR_LST_TYPE);
     await parentB.addChild(c4, 'hasItem', SPINAL_RELATION_PTR_LST_TYPE);
+    // a parent with one child in the context and one out of it
+    context._server_id = 59;
+    registeredObjects.set(59, FileSystem._objects[59]);
+    FileSystem._objects[59] = context;
+    nodes.set(59, context);
+    const parentC = create(62, 'ParentC');
+    const c5 = create(70005, 'Child 5');
+    const c6 = create(70006, 'Child 6');
+    await parentC.addChildInContext(c5, 'hasPlace', SPINAL_RELATION_PTR_LST_TYPE, context);
+    await parentC.addChild(c6, 'hasOutside', SPINAL_RELATION_PTR_LST_TYPE);
 
     app = express();
     app.use(bodyParser.json());
@@ -119,6 +129,16 @@ describe('POST /api/v2/node/children/search', () => {
     expect(response.body.data.map((item: any) => [item.dynamicId, item.parentDynamicId])).to.deep.equal([
       [70002, 61],
       [70004, 61],
+    ]);
+  });
+
+  it('restricts the children to a context', async () => {
+    const response = await request(app)
+      .post('/api/v2/node/children/search')
+      .send({ parentIds: [62], contextDynamicId: 59, info: 'name' })
+      .expect(200);
+    expect(response.body.data).to.deep.equal([
+      { dynamicId: 70005, parentDynamicId: 62, info: { name: 'Child 5' } },
     ]);
   });
 

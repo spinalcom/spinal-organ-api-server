@@ -148,9 +148,11 @@ export async function listNodeRelations(
         if (relationNames && !relationNames.has(name)) continue;
         const relation = relations.getElement(name);
         if (context && !relation.belongsToContext(context)) continue;
+        // (0, false[, context]): spinal-model-graph 3.x and 4.0 answer [] to getChildren() with no argument, and
+        // connector 2.10.0 has no relation.getChildrenInContext (back in 2.10.1)
         const children = context
-          ? await relation.getChildrenInContext(context)
-          : await relation.getChildren(0, false); // (no argument: [] on spinal-model-graph 3.x and 4.0)
+          ? await relation.getChildren(0, false, context)
+          : await relation.getChildren(0, false);
         for (const child of children) {
           yield { node: child, relationType: type, relationName: name };
         }
