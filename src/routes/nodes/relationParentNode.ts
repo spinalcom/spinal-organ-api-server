@@ -102,7 +102,7 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
     } catch (error) {
 
       if (error.code && error.message) return res.status(error.code).send(error.message);
-      res.status(500).send(error.message);
+      return res.status(500).send(error.message);
     }
     res.json(info);
   });

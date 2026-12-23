@@ -86,7 +86,8 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
       const relation = await spinalAPIMiddleware.load(parseInt(req.params.id, 10), profileId);
 
       if (relation instanceof SpinalRelationLstPtr || relation instanceof SpinalRelationPtrLst || relation instanceof SpinalRelationRef) {
-        nodes = await (<any>relation).getChildren();
+        // (0, false): spinal-model-graph 3.x and 4.0 answer [] to getChildren() with no argument (2.5.x: every child)
+        nodes = await (<any>relation).getChildren(0, false);
         for (let index = 0; index < nodes.length; index++) {
           const children_node = childrensNode(nodes[index]);
           const parent_node = await parentsNode(nodes[index]);
@@ -105,7 +106,7 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
     } catch (error) {
 
       if (error.code && error.message) return res.status(error.code).send(error.message);
-      res.status(500).send(error.message);
+      return res.status(500).send(error.message);
     }
     res.json(node_list);
   });

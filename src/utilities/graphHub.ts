@@ -113,7 +113,8 @@ export async function relationChildren(
   }
   const relation = relationByName(node, relationName);
   if (!relation) return { total: 0, offset: from, nodes: [] };
-  const all: SpinalNode<any>[] = await (<any>relation).getChildren();
+  // (0, false): spinal-model-graph 3.x and 4.0 answer [] to getChildren() with no argument (2.5.x: every child)
+  const all: SpinalNode<any>[] = await (<any>relation).getChildren(0, false);
   if (!paged) return { total: all.length, offset: 0, nodes: all };
   return { total: all.length, offset: from, nodes: all.slice(from, limit === undefined ? undefined : from + limit) };
 }
