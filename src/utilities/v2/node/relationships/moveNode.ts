@@ -22,7 +22,11 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import { relationByName, relationHasChild } from '../../../graphHub';
+import {
+  relationByName,
+  relationHasChild,
+  relationTypeMatches,
+} from '../../../graphHub';
 import { SpinalContext } from 'spinal-model-graph';
 import type { ISpinalAPIMiddleware } from '../../../../interfaces';
 import { loadAndValidateNode } from '../../../loadAndValidateNode';
@@ -68,10 +72,12 @@ export async function moveNode(
   // spinal-model-graph 4: a relation is its name, whatever its type (on a converted hub every relation is PtrLst).
   // The relations are found by name, and a change of the type alone cannot be made: the source and the
   // destination would be the same relation, and taking the node out of the source would take it out of both.
+  // On a converted hub there is no type: the types given are ignored, and such a move leaves the link unchanged.
+  const sameType = relationTypeMatches(from.relationType, to.relationType);
   if (
     from.parentDynamicId === to.parentDynamicId &&
     from.relationName === to.relationName &&
-    from.relationType !== to.relationType
+    !sameType
   )
     throw createErrorMsgItem(
       EApiErrorType.INVALID_REQUEST,
@@ -102,7 +108,7 @@ export async function moveNode(
     );
   const sameLink =
     from.parentDynamicId === to.parentDynamicId &&
-    from.relationType === to.relationType &&
+    sameType &&
     from.relationName === to.relationName;
   const result = (
     status: 'moved' | 'alreadyMoved' | 'unchanged',

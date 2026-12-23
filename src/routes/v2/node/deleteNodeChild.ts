@@ -22,7 +22,10 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import { relationHasChild } from '../../../utilities/graphHub';
+import {
+  relationHasChild,
+  relationOfType,
+} from '../../../utilities/graphHub';
 import { z } from 'zod';
 import validate from 'express-zod-safe';
 import type { Express } from 'express';
@@ -145,9 +148,8 @@ module.exports = function (
           profileId
         );
         const child = await loadAndValidateNode(middleware, childId, profileId);
-        const relation = parent.children
-          .getElement(relationType)
-          ?.getElement(relationName);
+        // (a converted hub: the relation of that name, whatever the type given; see relationTypeMatches)
+        const relation = relationOfType(parent, relationType, relationName);
         const exists =
           await relationHasChild(relation, child);
         if (exists) await parent.removeChild(child, relationName, relationType);

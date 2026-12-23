@@ -278,10 +278,11 @@ describe("v2 direct parents and parent relationships GET", () => {
         pointer.load = async () => {
           throw new Error("Must not load excluded relation");
         };
-        // (another type than the one the library gives back: a converted hub gives PtrLst)
+        // (a converted hub has no type: a relationType filter is ignored there and matches by name, see
+        // relationTypeFilter.spec.ts; only the names exclude)
         for (const query of [
           { relationName: "missing,other" },
-          { relationType: nativeLayout() ? "Ref" : "PtrLst" },
+          ...(nativeLayout() ? [] : [{ relationType: "PtrLst" }]),
         ]) {
           const response = await request(fixture.app)
             .get(path(kind))

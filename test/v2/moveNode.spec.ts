@@ -6,6 +6,7 @@ import {
   createSpatialFixture,
   type SpatialFixture,
 } from "./helpers/spatialFixture";
+import { nativeLayout } from "./helpers/graphLayout";
 
 const register = require("../../src/routes/v2/node/moveNode");
 describe("POST v2 node move", () => {
@@ -147,17 +148,19 @@ describe("POST v2 node move", () => {
   });
 
   for (const toType of ["LstPtr", "Ref"]) {
-    it(`refuses a change of the type alone (PtrLst to ${toType}) under the same parent and keeps the link`, async () => {
+    it(`a change of the type alone (PtrLst to ${toType}) under the same parent keeps the link (classic: refused; converted: unchanged)`, async () => {
       // spinal-model-graph 4: a relation is its name, whatever its type; such a move cannot be made, and must not
-      // take the node out of its relation
+      // take the node out of its relation. A converted hub has no type: the types given are ignored, nothing to do.
       await attachSource();
       const payload = body();
       payload.to = { ...payload.from, relationType: toType };
       const response = await request(fixture.app)
         .post(path())
         .send(payload)
-        .expect(400);
-      expect(response.body.message).to.match(/relation is its name/);
+        .expect(nativeLayout() ? 200 : 400);
+      if (nativeLayout())
+        expect(response.body.data.status).to.equal("unchanged");
+      else expect(response.body.message).to.match(/relation is its name/);
       expect(await sourceChildren()).to.deep.equal([node]);
     });
   }

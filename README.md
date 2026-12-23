@@ -200,6 +200,9 @@ the data again before sending it again), and the organ logs it. What comes later
 (the answer of the route, the confirmation or a refusal of the hub) is logged,
 not sent. Reads are not limited.
 
+On a converted hub a relation has no type: a `relationType` given to a v2 route (filter, move, removal) is ignored
+there and relations match by `relationName` only; the answer reports the type the call gave (else `PtrLst`).
+
 `GET /api/v1/hubStatus` returns the state of that connection without asking the
 hub : `200` while the organ reaches the hub (`connected`, `resyncing`), `503`
 otherwise (`connecting`, `disconnected`, `reconnecting`, `closed`), for an uptime

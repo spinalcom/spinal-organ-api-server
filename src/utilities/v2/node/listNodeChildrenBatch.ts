@@ -33,6 +33,7 @@ import { parseFilterQuery } from '../requestParse/parseFilterQuery';
 import { parseElementQuery } from '../requestParse/parseElementQuery';
 import { createErrorMsgItem } from '../errorHandler/createErrorMsgItem';
 import { EApiErrorType } from '../errorHandler/EApiErrorType';
+import { relationTypeMatches } from '../../graphHub';
 
 const SUPPORTED_RELATION_TYPES = ['PtrLst', 'LstPtr', 'Ref'];
 
@@ -99,8 +100,8 @@ export async function listNodeChildrenBatch(
       const seen = new Set<string>();
       for (const type of source.children.keys()) {
         if (!SUPPORTED_RELATION_TYPES.includes(type)) continue;
-        if (query.relationType !== undefined && query.relationType !== type)
-          continue;
+        // (a converted hub: the type asked for is ignored, see relationTypeMatches)
+        if (!relationTypeMatches(query.relationType, type)) continue;
         const relations = source.children.getElement(type);
         for (const name of relations.keys()) {
           if (relationNames && !relationNames.has(name)) continue;

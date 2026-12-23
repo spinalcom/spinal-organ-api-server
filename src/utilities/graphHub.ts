@@ -89,6 +89,27 @@ export function relationByName(node: SpinalNode<any>, name: string): any {
   return undefined;
 }
 
+// Relation types. A converted hub has none: a relation is its name, and the library gives every relation back as
+// PtrLst. So that the calls made for a hub that was not converted keep working, a relation type given by a call
+// (relationType of a filter, a move, a removal) is ignored there: relations are matched by name only, and the answer
+// reports the type the call gave. On a hub that was not converted the type is matched as it always was.
+
+/** a relation of type `actual` is kept by a filter on the type `wanted` (undefined: no filter) */
+export function relationTypeMatches(wanted: string | undefined, actual: string): boolean {
+  return wanted === undefined || wanted === actual || hubKeepsNodes();
+}
+
+/** the type an answer reports for a relation of type `actual` found by a call that asked for `wanted` */
+export function reportedRelationType(wanted: string | undefined, actual: string): string {
+  return wanted !== undefined && hubKeepsNodes() ? wanted : actual;
+}
+
+/** the relation `name` of the type `type` of a node; on a converted hub the relation of that name, whatever the type */
+export function relationOfType(node: SpinalNode<any>, type: string, name: string): any {
+  if (hubKeepsNodes()) return relationByName(node, name);
+  return node.children.getElement(type)?.getElement(name);
+}
+
 export interface IChildrenPage<T> {
   total: number;
   offset: number;
