@@ -92,6 +92,11 @@ export interface BasicNode {
  *       properties:
  *         dynamicId:
  *           type: "integer"
+ *           nullable: true
+ *           description: the dynamic id of the relation; null on a hub that keeps its nodes as models of the hub (converted), where a relation has none
+ *         nodeDynamicId:
+ *           type: "integer"
+ *           description: the dynamic id of the node the relation belongs to; with name, the relation for /api/v2/node/{id}/relation/{relationName}/children_node
  *         staticId:
  *           type: "string"
  *         name:
@@ -100,7 +105,10 @@ export interface BasicNode {
  *           type: "integer"
  */
 export interface Relation {
-  dynamicId: number;
+  /** null on a hub that keeps its nodes as models of the hub (converted): a relation has no dynamic id there */
+  dynamicId: number | null;
+  /** the node the relation belongs to: with name, what names the relation on every hub (routes /api/v2/node/{id}/relation/{relationName}/...) */
+  nodeDynamicId?: number;
   staticId: string;
   name: string;
   children_number: number;

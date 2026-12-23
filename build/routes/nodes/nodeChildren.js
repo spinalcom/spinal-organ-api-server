@@ -25,6 +25,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 const requestUtilities_1 = require("../../utilities/requestUtilities");
 const getChildrenNodesInfo_1 = require("../../utilities/getChildrenNodesInfo");
+const graphHub_1 = require("../../utilities/graphHub");
 module.exports = function (logger, app, spinalAPIMiddleware) {
     /**
    * @swagger
@@ -45,6 +46,18 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
    *        schema:
    *          type: integer
    *          format: int64
+   *      - in: query
+   *        name: offset
+   *        description: a page of the children from this one (with limit); the header X-Total-Count gives the number of children
+   *        required: false
+   *        schema:
+   *          type: integer
+   *      - in: query
+   *        name: limit
+   *        description: at most this many children (a page; on a hub that keeps its nodes as models of the hub only the page is loaded)
+   *        required: false
+   *        schema:
+   *          type: integer
    *     responses:
    *       200:
    *         description: Success
@@ -61,7 +74,10 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
     app.get("/api/v1/node/:id/children", async (req, res, next) => {
         try {
             const profileId = (0, requestUtilities_1.getProfileId)(req);
-            const info = await (0, getChildrenNodesInfo_1.getChildrenNodesInfo)(spinalAPIMiddleware, profileId, parseInt(req.params.id, 10));
+            const page = (0, graphHub_1.pageOfQuery)(req);
+            const info = await (0, getChildrenNodesInfo_1.getChildrenNodesInfo)(spinalAPIMiddleware, profileId, parseInt(req.params.id, 10), undefined, undefined, page);
+            if (page.total !== undefined)
+                res.setHeader('X-Total-Count', String(page.total));
             return res.json(info);
         }
         catch (error) {

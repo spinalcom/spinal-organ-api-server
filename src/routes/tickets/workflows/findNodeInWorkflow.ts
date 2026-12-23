@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { nodeByStaticId } from '../../../utilities/graphHub';
 import { SpinalContext, SpinalNode, SpinalGraphService } from 'spinal-env-viewer-graph-service'
 import { findOneInContext } from '../../../utilities/findOneInContext';
 // import spinalAPIMiddleware from '../../../spinalAPIMiddleware';
@@ -75,7 +76,7 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
       const workflow: SpinalNode<any> = await spinalAPIMiddleware.load(parseInt(req.params.workflowId, 10), profileId);
       if (req.params.nodeId) {
       }
-      let node = SpinalGraphService.getRealNode(req.params.nodeId);
+      let node = await nodeByStaticId(req.params.nodeId);
       if (workflow.getType().get() === "SpinalSystemServiceTicket" && typeof node === "undefined") {
         node = await findOneInContext(workflow, workflow, (n) => n.getId().get() === req.params.nodeId)
         if (typeof node === "undefined") {

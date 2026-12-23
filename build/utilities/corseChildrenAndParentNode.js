@@ -24,6 +24,7 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.parentsNode = exports.childrensNode = void 0;
+const graphHub_1 = require("./graphHub");
 function childrensNode(node) {
     const childs = node.children;
     const res = [];
@@ -31,7 +32,8 @@ function childrensNode(node) {
     for (const [relationTypeName, relationTypeMap] of childs) {
         for (const [relationName, relation] of relationTypeMap) {
             const child = {
-                dynamicId: relation._server_id,
+                dynamicId: (0, graphHub_1.relationDynamicId)(relation),
+                nodeDynamicId: node._server_id,
                 staticId: relation.getId().get(),
                 name: relation.getName().get(),
                 children_number: relation.getNbChildren()
@@ -53,7 +55,7 @@ async function parentsNode(node) {
     }
     res = await Promise.all(auxtab).then((values) => {
         return values.map((node) => {
-            return { dynamicId: node._server_id, staticId: node.getId().get(), name: node.getName().get(), children_number: node.getNbChildren() };
+            return { dynamicId: (0, graphHub_1.relationDynamicId)(node), nodeDynamicId: (0, graphHub_1.relationOwnerId)(node), staticId: node.getId().get(), name: node.getName().get(), children_number: node.getNbChildren() };
         });
     });
     return res;

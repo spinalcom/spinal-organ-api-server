@@ -25,7 +25,8 @@
 import * as express from 'express';
 import { ISpinalAPIMiddleware } from '../../interfaces';
 import { getProfileId } from "../../utilities/requestUtilities";
-import { getChildrenNodesInfo } from '../../utilities/getChildrenNodesInfo';
+import { getChildrenNodesInfo, IChildrenPageQuery } from '../../utilities/getChildrenNodesInfo';
+import { pageOfQuery } from '../../utilities/graphHub';
 module.exports = function (logger, app: express.Express, spinalAPIMiddleware: ISpinalAPIMiddleware) {
 
   /**
@@ -47,6 +48,18 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
  *        schema:
  *          type: integer
  *          format: int64
+ *      - in: query
+ *        name: offset
+ *        description: a page of the children from this one (with limit); the header X-Total-Count gives the number of children
+ *        required: false
+ *        schema:
+ *          type: integer
+ *      - in: query
+ *        name: limit
+ *        description: at most this many children (a page; on a hub that keeps its nodes as models of the hub only the page is loaded)
+ *        required: false
+ *        schema:
+ *          type: integer
  *     responses:
  *       200:
  *         description: Success
@@ -64,7 +77,9 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
   app.get("/api/v1/node/:id/children", async (req, res, next) => {
     try {
       const profileId = getProfileId(req);
-      const info = await getChildrenNodesInfo(spinalAPIMiddleware,profileId,parseInt(req.params.id, 10));
+      const page: IChildrenPageQuery = pageOfQuery(req);
+      const info = await getChildrenNodesInfo(spinalAPIMiddleware,profileId,parseInt(req.params.id, 10), undefined, undefined, page);
+      if (page.total !== undefined) res.setHeader('X-Total-Count', String(page.total));
       return res.json(info);
     } catch (error) {
       if (error.code && error.message) return res.status(error.code).send(error.message);

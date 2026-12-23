@@ -23,6 +23,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
+const graphHub_1 = require("../../utilities/graphHub");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const upstaeControlEndpoint_1 = require("./../../utilities/upstaeControlEndpoint");
 const spinal_model_bmsnetwork_1 = require("spinal-model-bmsnetwork");
@@ -92,6 +93,10 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
                 else if (spinal_env_viewer_graph_service_1.SpinalGraphService.getContext(paramContext)) {
                     return (context = spinal_env_viewer_graph_service_1.SpinalGraphService.getContext(paramContext));
                 }
+                else if (await (0, graphHub_1.nodeByStaticId)(paramContext)) {
+                    // a node this program never saw: asked to the hub
+                    return (context = spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(paramContext));
+                }
                 else {
                     res.status(400).send('context not exist');
                 }
@@ -111,7 +116,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
                         res.status(400).send('context not exist');
                     }
                     context = await verifyContext(paramContext);
-                    _node = spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(node.staticId);
+                    _node = await (0, graphHub_1.nodeByStaticId)(node.staticId);
                     console.log("context", context.getName().get());
                     if (typeof _node === 'undefined') {
                         _node = await (0, findOneInContext_1.findOneInContext)(context, context, (n) => n.getId().get() === node.staticId);

@@ -31,6 +31,7 @@ import {
   SpinalRelationRef
 } from 'spinal-model-graph'
 import { getProfileId } from '../../utilities/requestUtilities';
+import { hubKeepsNodes } from '../../utilities/graphHub';
 import { ISpinalAPIMiddleware } from '../../interfaces';
 module.exports = function (logger, app: express.Express, spinalAPIMiddleware: ISpinalAPIMiddleware) {
 
@@ -43,12 +44,13 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
   *         - readOnly
   *     description: Return parents of relation node
   *     summary: Gets parents of relation with given ID node
+  *     deprecated: true
   *     tags:
   *       - Nodes
   *     parameters:
   *      - in: path
   *        name: id
-  *        description: use the dynamic ID
+  *        description: the dynamic ID of a relation (children_relation_list / parent_relation_list of a node). Deprecated, use GET /api/v2/node/{id}/relation/{relationName}/parent_node. On a hub that keeps its nodes as models of the hub (converted, SpinalHub 4.7.0 alpha) a relation has no dynamic id and this route answers 410
   *        required: true
   *        schema:
   *          type: integer
@@ -64,11 +66,20 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
   *                $ref: '#/components/schemas/Node'
   *       400:
   *         description: Bad request
+  *       410:
+  *         description: Deprecated route, not available on a hub that keeps its nodes as models of the hub
   */
 
 
   app.get("/api/v1/relation/:id/parent_node", async (req, res, next) => {
 
+    if (hubKeepsNodes()) {
+      return res.status(410).send(
+        'GET /api/v1/relation/{id}/parent_node is deprecated: on this hub a relation has no dynamic id. ' +
+          'Use GET /api/v2/node/{nodeDynamicId}/relation/{relationName}/parent_node (nodeDynamicId and name are given ' +
+          'by children_relation_list / parent_relation_list)'
+      );
+    }
     try {
       const profileId = getProfileId(req);
       let parent;

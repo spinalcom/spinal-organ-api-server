@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { nodeByStaticId } from '../../../utilities/graphHub';
 import { SpinalContext, SpinalNode, SpinalGraphService } from 'spinal-env-viewer-graph-service'
 import { findOneInContext } from '../../../utilities/findOneInContext';
 // import spinalAPIMiddleware from '../../../spinalAPIMiddleware';
@@ -72,7 +73,7 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
     try {
       const profileId = getProfileId(req);
       const IoTNetwork: SpinalNode<any> = await spinalAPIMiddleware.load(parseInt(req.params.IoTNetworkId, 10), profileId);
-      let node = SpinalGraphService.getRealNode(req.params.nodeId);
+      let node = await nodeByStaticId(req.params.nodeId);
 
 
       if (IoTNetwork.getType().get() === "Network" && typeof node === "undefined") {

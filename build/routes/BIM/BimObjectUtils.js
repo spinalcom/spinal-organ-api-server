@@ -24,6 +24,7 @@
  */
 var _a;
 Object.defineProperty(exports, "__esModule", { value: true });
+const graphHub_1 = require("../../utilities/graphHub");
 // // import spinalAPIMiddleware from '../../spinalAPIMiddleware';
 const BIM_FILE_CONTEXT_NAME = 'BimFileContext';
 const BIM_FILE_CONTEXT_RELATION = 'hasBimFile';
@@ -152,7 +153,8 @@ module.exports = (_a = class BimObjectUtils {
             for (const [, relationTypeMap] of childs) {
                 for (const [, relation] of relationTypeMap) {
                     const child = {
-                        dynamicId: relation._server_id,
+                        dynamicId: (0, graphHub_1.relationDynamicId)(relation),
+                        nodeDynamicId: node._server_id,
                         staticId: relation.getId().get(),
                         name: relation.getName().get(),
                         children_number: relation.getNbChildren(),
@@ -174,7 +176,8 @@ module.exports = (_a = class BimObjectUtils {
             res = await Promise.all(auxtab).then((values) => {
                 return values.map((node) => {
                     return {
-                        dynamicId: node._server_id,
+                        dynamicId: (0, graphHub_1.relationDynamicId)(node),
+                        nodeDynamicId: (0, graphHub_1.relationOwnerId)(node),
                         staticId: node.getId().get(),
                         name: node.getName().get(),
                         children_number: node.getNbChildren(),

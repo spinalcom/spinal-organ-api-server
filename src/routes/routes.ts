@@ -27,8 +27,12 @@ import * as express from 'express';
 // import type SpinalAPIMiddleware from '../spinalAPIMiddleware';
 
 import { ISpinalAPIMiddleware } from "../interfaces";
+import { settleGraphChanges } from "../utilities/graphHub";
 
 function routes(logger, app: express.Application, spinalAPIMiddleware: ISpinalAPIMiddleware) {
+  // a request that may change links answers once the hub took them (a hub that keeps its nodes as models of the hub)
+  app.use('/api', settleGraphChanges);
+
   //contexts routes
 
   require('./contexts/contextList')(logger, app, spinalAPIMiddleware);
@@ -61,6 +65,7 @@ function routes(logger, app: express.Application, spinalAPIMiddleware: ISpinalAP
   require('./nodes/nodeDeleteSmart')(logger, app, spinalAPIMiddleware);
   require('./nodes/readNodeMultiple')(logger, app, spinalAPIMiddleware);
   require('./nodes/relationChildrenNode')(logger, app, spinalAPIMiddleware);
+  require('./nodes/relationByName')(logger, app, spinalAPIMiddleware);
   require('./nodes/relationParentNode')(logger, app, spinalAPIMiddleware);
   require('./nodes/nodeChildren')(logger, app, spinalAPIMiddleware);
   require('./nodes/nodeChildrenSpecificRelations')(logger, app, spinalAPIMiddleware);

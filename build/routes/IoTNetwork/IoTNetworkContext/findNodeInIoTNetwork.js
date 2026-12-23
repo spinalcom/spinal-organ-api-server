@@ -23,6 +23,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
+const graphHub_1 = require("../../../utilities/graphHub");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const findOneInContext_1 = require("../../../utilities/findOneInContext");
 const requestUtilities_1 = require("../../../utilities/requestUtilities");
@@ -66,7 +67,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
         try {
             const profileId = (0, requestUtilities_1.getProfileId)(req);
             const IoTNetwork = await spinalAPIMiddleware.load(parseInt(req.params.IoTNetworkId, 10), profileId);
-            let node = spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(req.params.nodeId);
+            let node = await (0, graphHub_1.nodeByStaticId)(req.params.nodeId);
             if (IoTNetwork.getType().get() === "Network" && typeof node === "undefined") {
                 node = await (0, findOneInContext_1.findOneInContext)(IoTNetwork, IoTNetwork, (n) => n.getId().get() === req.params.nodeId);
                 if (typeof node === "undefined") {

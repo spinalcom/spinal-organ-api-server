@@ -25,7 +25,8 @@
 import { ISpinalAPIMiddleware } from '../../interfaces';
 import { getProfileId } from "../../utilities/requestUtilities";
 import * as express from 'express';
-import { getChildrenNodesInfo } from '../../utilities/getChildrenNodesInfo';
+import { getChildrenNodesInfo, IChildrenPageQuery } from '../../utilities/getChildrenNodesInfo';
+import { pageOfQuery } from '../../utilities/graphHub';
 module.exports = function (logger, app: express.Express, spinalAPIMiddleware: ISpinalAPIMiddleware) {
 
 /**
@@ -47,6 +48,18 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
  *         schema:
  *           type: integer
  *           format: int64
+ *       - in: query
+ *         name: offset
+ *         description: a page of the children from this one (with limit); the header X-Total-Count gives the number of children
+ *         required: false
+ *         schema:
+ *           type: integer
+ *       - in: query
+ *         name: limit
+ *         description: at most this many children (a page; on a hub that keeps its nodes as models of the hub only the page is loaded)
+ *         required: false
+ *         schema:
+ *           type: integer
  *     requestBody:
  *       required: true
  *       content:
@@ -76,7 +89,9 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
       if (!Array.isArray(relations)) {
         return res.status(400).send("Invalid relations format; an array is expected");
       }
-      const childrenInfo = await getChildrenNodesInfo(spinalAPIMiddleware,profileId,nodeId,relations);
+      const page: IChildrenPageQuery = pageOfQuery(req);
+      const childrenInfo = await getChildrenNodesInfo(spinalAPIMiddleware,profileId,nodeId,relations, undefined, page);
+      if (page.total !== undefined) res.setHeader('X-Total-Count', String(page.total));
       res.json(childrenInfo);
     } catch (error) {
       if (error.code && error.message) return res.status(error.code).send(error.message);

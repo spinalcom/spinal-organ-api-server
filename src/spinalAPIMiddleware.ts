@@ -25,7 +25,13 @@
 import {Server} from 'http';
 import {spinalCore, FileSystem} from 'spinal-core-connectorjs_type';
 import {SpinalGraphService} from 'spinal-env-viewer-graph-service';
-import {SpinalContext, SpinalGraph, SpinalNode} from 'spinal-model-graph';
+import {
+  ensureContextsLoaded,
+  graphReady,
+  SpinalContext,
+  SpinalGraph,
+  SpinalNode,
+} from 'spinal-model-graph';
 import {runSocketServer} from 'spinal-organ-api-pubsub';
 import {IConfig} from 'src/interfaces';
 import {ISpinalAPIMiddleware} from './interfaces/ISpinalAPIMiddleware';
@@ -73,6 +79,10 @@ class SpinalAPIMiddleware implements ISpinalAPIMiddleware {
   }
 
   private async *geneGraph(): AsyncGenerator<SpinalGraph<any>, never> {
+    // what the hub keeps (its nodes as models of the hub when it was converted) before anything is loaded
+    await graphReady(this.conn).catch((e) => {
+      console.error('graphReady:', e?.message || e);
+    });
     const init = new Promise<SpinalGraph<any>>((resolve, reject) => {
       spinalCore.load(
         this.conn,
@@ -110,25 +120,28 @@ class SpinalAPIMiddleware implements ISpinalAPIMiddleware {
     return this.getGraph();
   }
 
-  load<T extends spinal.Model>(server_id: number): Promise<T> {
+  async load<T extends spinal.Model>(server_id: number): Promise<T> {
     if (!server_id) {
       return Promise.reject('Invalid serverId');
     }
-    if (typeof FileSystem._objects[server_id] !== 'undefined') {
-      // @ts-ignore
-      return Promise.resolve(FileSystem._objects[server_id]);
-    }
-    return new Promise((resolve, reject) => {
-      this.conn.load_ptr(server_id, (model: T) => {
-        if (!model) {
-          // on error
-          reject('loadptr failed...!');
-        } else {
-          // on success
-          resolve(model);
-        }
+    let model: T = <T>(<any>FileSystem._objects[server_id]);
+    if (typeof model === 'undefined') {
+      model = await new Promise<T>((resolve, reject) => {
+        this.conn.load_ptr(server_id, (model: T) => {
+          if (!model) {
+            // on error
+            reject('loadptr failed...!');
+          } else {
+            // on success
+            resolve(model);
+          }
+        });
       });
-    });
+    }
+    // a node of a converted hub loaded by its dynamic id: the contexts it is in, for belongsToContext and
+    // getContextIds (nothing to do on a hub that was not converted)
+    if (model instanceof SpinalNode) await ensureContextsLoaded([model]);
+    return model;
   }
 
   loadPtr<T extends spinal.Model>(

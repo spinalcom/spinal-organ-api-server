@@ -25,6 +25,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 const requestUtilities_1 = require("../../utilities/requestUtilities");
 const getChildrenNodesInfo_1 = require("../../utilities/getChildrenNodesInfo");
+const graphHub_1 = require("../../utilities/graphHub");
 module.exports = function (logger, app, spinalAPIMiddleware) {
     /**
      * @swagger
@@ -45,6 +46,18 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
      *         schema:
      *           type: integer
      *           format: int64
+     *       - in: query
+     *         name: offset
+     *         description: a page of the children from this one (with limit); the header X-Total-Count gives the number of children
+     *         required: false
+     *         schema:
+     *           type: integer
+     *       - in: query
+     *         name: limit
+     *         description: at most this many children (a page; on a hub that keeps its nodes as models of the hub only the page is loaded)
+     *         required: false
+     *         schema:
+     *           type: integer
      *     requestBody:
      *       required: true
      *       content:
@@ -73,7 +86,10 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
             if (!Array.isArray(relations)) {
                 return res.status(400).send("Invalid relations format; an array is expected");
             }
-            const childrenInfo = await (0, getChildrenNodesInfo_1.getChildrenNodesInfo)(spinalAPIMiddleware, profileId, nodeId, relations);
+            const page = (0, graphHub_1.pageOfQuery)(req);
+            const childrenInfo = await (0, getChildrenNodesInfo_1.getChildrenNodesInfo)(spinalAPIMiddleware, profileId, nodeId, relations, undefined, page);
+            if (page.total !== undefined)
+                res.setHeader('X-Total-Count', String(page.total));
             res.json(childrenInfo);
         }
         catch (error) {

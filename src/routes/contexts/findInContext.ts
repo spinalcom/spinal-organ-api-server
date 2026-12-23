@@ -23,6 +23,7 @@
  */
 
 // import spinalAPIMiddleware from '../../spinalAPIMiddleware';
+import { nodeByStaticId } from '../../utilities/graphHub';
 import * as express from 'express';
 import {
   childrensNode,
@@ -151,6 +152,9 @@ async function verifyContext(
     return SpinalGraphService.getRealNode(paramContext);
   } else if (SpinalGraphService.getContext(paramContext)) {
     return SpinalGraphService.getContext(paramContext);
+  } else if (await nodeByStaticId(paramContext)) {
+    // a node this program never saw: asked to the hub
+    return SpinalGraphService.getRealNode(paramContext);
   } else {
     throw {
       code: 400,
@@ -205,9 +209,7 @@ async function getTicketInfo(
         _node.info.elementSelected
       );
     else
-      elementSelected = SpinalGraphService.getRealNode(
-        _node.info.nodeId?.get()
-      );
+      elementSelected = await nodeByStaticId(_node.info.nodeId?.get());
   } catch (error) {
     console.error(error);
   }
@@ -272,7 +274,7 @@ async function getNodeWithSearchOption(
     node = await spinalAPIMiddleware.load(parseInt(searchValue, 10), profileId);
   }
   if (searchOption === 'staticId') {
-    node = SpinalGraphService.getRealNode(searchValue);
+    node = await nodeByStaticId(searchValue);
     if (typeof node === 'undefined') {
       node = await findOneInContext(
         context,

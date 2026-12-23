@@ -24,6 +24,7 @@
 
 import { SpinalNode } from "spinal-model-graph";
 import { Relation } from '../routes/nodes/interfacesNodes'
+import { relationDynamicId, relationOwnerId } from './graphHub'
 
 
 
@@ -34,7 +35,8 @@ function childrensNode(node: SpinalNode<any>): Relation[] {
   for (const [relationTypeName, relationTypeMap] of childs) {
     for (const [relationName, relation] of relationTypeMap) {
       const child = {
-        dynamicId: relation._server_id,
+        dynamicId: relationDynamicId(relation),
+        nodeDynamicId: node._server_id,
         staticId: relation.getId().get(),
         name: relation.getName().get(),
         children_number: relation.getNbChildren()
@@ -58,7 +60,7 @@ async function parentsNode(node: SpinalNode<any>): Promise<Relation[]> {
   }
   res = await Promise.all(auxtab).then((values) => {
     return values.map((node) => {
-      return { dynamicId: node._server_id, staticId: node.getId().get(), name: node.getName().get(), children_number: node.getNbChildren() }
+      return { dynamicId: relationDynamicId(node), nodeDynamicId: relationOwnerId(node), staticId: node.getId().get(), name: node.getName().get(), children_number: node.getNbChildren() }
     })
   })
   return res;

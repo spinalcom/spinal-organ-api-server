@@ -21,6 +21,7 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+import { nodeByStaticId } from './graphHub';
 import { SpinalGraphService } from 'spinal-env-viewer-graph-service';
 import type { SpinalNode } from 'spinal-model-graph';
 import { ISpinalAPIMiddleware } from 'src/interfaces';
@@ -37,7 +38,7 @@ async function getNode(spinalAPIMiddleware: ISpinalAPIMiddleware, dynamicId: str
   }
 
   if (staticId && typeof staticId === "string") {
-    const node = SpinalGraphService.getRealNode(staticId);
+    const node = await nodeByStaticId(staticId);
     if (node !== undefined) {
       return node
     } else {

@@ -23,6 +23,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+const graphHub_1 = require("./graphHub");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 async function getNode(spinalAPIMiddleware, dynamicId, staticId, profileId) {
     if (dynamicId) {
@@ -34,7 +35,7 @@ async function getNode(spinalAPIMiddleware, dynamicId, staticId, profileId) {
         }
     }
     if (staticId && typeof staticId === "string") {
-        const node = spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(staticId);
+        const node = await (0, graphHub_1.nodeByStaticId)(staticId);
         if (node !== undefined) {
             return node;
         }

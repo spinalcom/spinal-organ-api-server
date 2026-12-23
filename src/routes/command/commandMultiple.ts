@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { nodeByStaticId } from '../../utilities/graphHub';
 import spinalAPIMiddleware from '../../spinalAPIMiddleware';
 import * as express from 'express';
 import {
@@ -102,6 +103,9 @@ module.exports = function (
           return (context = SpinalGraphService.getRealNode(paramContext));
         } else if (SpinalGraphService.getContext(paramContext)) {
           return (context = SpinalGraphService.getContext(paramContext));
+        } else if (await nodeByStaticId(paramContext)) {
+          // a node this program never saw: asked to the hub
+          return (context = SpinalGraphService.getRealNode(paramContext));
         } else {
           res.status(400).send('context not exist');
         }
@@ -121,9 +125,7 @@ module.exports = function (
             res.status(400).send('context not exist');
           }
           context = await verifyContext(paramContext);
-          _node = SpinalGraphService.getRealNode(
-            node.staticId
-          );
+          _node = await nodeByStaticId(node.staticId);
           console.log("context", context.getName().get());
 
           if (typeof _node === 'undefined') {

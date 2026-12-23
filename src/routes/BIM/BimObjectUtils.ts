@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { relationDynamicId, relationOwnerId } from '../../utilities/graphHub';
 import { SpinalContext, SpinalNode } from 'spinal-model-graph';
 import { ISpinalAPIMiddleware } from 'src/interfaces';
 
@@ -183,7 +184,8 @@ module.exports = class BimObjectUtils {
     for (const [, relationTypeMap] of childs) {
       for (const [, relation] of relationTypeMap) {
         const child = {
-          dynamicId: relation._server_id,
+          dynamicId: relationDynamicId(relation),
+          nodeDynamicId: node._server_id,
           staticId: relation.getId().get(),
           name: relation.getName().get(),
           children_number: relation.getNbChildren(),
@@ -206,7 +208,8 @@ module.exports = class BimObjectUtils {
     res = await Promise.all(auxtab).then((values): IRelationListItem[] => {
       return values.map((node: SpinalNode): IRelationListItem => {
         return {
-          dynamicId: node._server_id,
+          dynamicId: relationDynamicId(node),
+          nodeDynamicId: relationOwnerId(node),
           staticId: node.getId().get(),
           name: node.getName().get(),
           children_number: node.getNbChildren(),
@@ -241,7 +244,10 @@ export interface IBimObjectsItem {
   version: number;
 }
 export interface IRelationListItem {
-  dynamicId: number;
+  /** null on a hub that keeps its nodes as models of the hub (converted) */
+  dynamicId: number | null;
+  /** the node the relation belongs to */
+  nodeDynamicId?: number;
   staticId: string;
   name: string;
   children_number: number;
