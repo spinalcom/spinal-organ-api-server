@@ -66,7 +66,7 @@
     "spinal-lib-forgefile": "spinal-lib-forgefile",
     "spinal-lib-organ-monitoring": "spinal-lib-organ-monitoring",
     "spinal-model-graph": "spinal-model-graph@alpha",
-    "spinal-model-timeseries": "spinal-model-timeseries@c2ad9301a653bedfd792996ddf21b37b2678453a",
+    "spinal-model-timeseries": "spinal-model-timeseries@47f761c80502240f36e94467063d2dff3288a4d9",
     "spinal-organ-api-pubsub": "spinal-organ-api-pubsub",
     "spinal-organ-network_sample": "spinal-organ-network_sample",
     "spinal-service-ticket": "spinal-service-ticket",
