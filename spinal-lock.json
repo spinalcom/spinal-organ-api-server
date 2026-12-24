@@ -3,7 +3,7 @@
   "modules": {
     "spinal-core-connectorjs": {
       "repository": "spinalcom/spinal-core-connectorjs",
-      "commit": "21bb3858b279bbfd8e638385055ca9b0f9ccdab5",
+      "commit": "516ad602670dc1531d1ef0f630ea61e7e32a5163",
       "ref": "alpha",
       "version": "2.10.2"
     },
@@ -77,8 +77,8 @@
     },
     "spinal-model-timeseries": {
       "repository": "spinalcom/spinal-model-timeseries",
-      "commit": "c2ad9301a653bedfd792996ddf21b37b2678453a",
-      "ref": "c2ad9301a653bedfd792996ddf21b37b2678453a",
+      "commit": "47f761c80502240f36e94467063d2dff3288a4d9",
+      "ref": "47f761c80502240f36e94467063d2dff3288a4d9",
       "version": "2.0.0"
     },
     "spinal-models-documentation": {
