@@ -78,7 +78,8 @@ function initApiServer(app, spinalAPIMiddleware, log_body = false) {
             root: path_1.default.resolve(__dirname + "../../../uploads"),
         });
     });
-    // changes of links confirmed by the hub before the answer of a request that writes (graphSettled)
+    // changes of links confirmed by the hub before the answer of a request that writes (graphSettled); such a request
+    // waits for the hub at most HUB_WRITE_TIMEOUT seconds, then 504 (reads are not limited)
     app.use("/api", graphHub_1.settleGraphChanges);
     (0, routes_1.default)({}, app, spinalAPIMiddleware);
 }

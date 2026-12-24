@@ -23,14 +23,19 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.settleGraphChanges = exports.DEFAULT_HUB_WRITE_TIMEOUT = void 0;
 exports.hubKeepsNodes = hubKeepsNodes;
 exports.nodeByStaticId = nodeByStaticId;
 exports.relationDynamicId = relationDynamicId;
 exports.relationOwnerId = relationOwnerId;
 exports.relationByName = relationByName;
+exports.relationTypeMatches = relationTypeMatches;
+exports.reportedRelationType = reportedRelationType;
+exports.relationOfType = relationOfType;
 exports.relationChildren = relationChildren;
 exports.pageOfQuery = pageOfQuery;
-exports.settleGraphChanges = settleGraphChanges;
+exports.hubWriteTimeoutMs = hubWriteTimeoutMs;
+exports.createSettleGraphChanges = createSettleGraphChanges;
 exports.settleChanges = settleChanges;
 exports.addContextToProfileGraph = addContextToProfileGraph;
 exports.relationHasChild = relationHasChild;
@@ -92,6 +97,24 @@ function relationByName(node, name) {
     }
     return undefined;
 }
+// Relation types. A converted hub has none: a relation is its name, and the library gives every relation back as
+// PtrLst. So that the calls made for a hub that was not converted keep working, a relation type given by a call
+// (relationType of a filter, a move, a removal) is ignored there: relations are matched by name only, and the answer
+// reports the type the call gave. On a hub that was not converted the type is matched as it always was.
+/** a relation of type `actual` is kept by a filter on the type `wanted` (undefined: no filter) */
+function relationTypeMatches(wanted, actual) {
+    return wanted === undefined || wanted === actual || hubKeepsNodes();
+}
+/** the type an answer reports for a relation of type `actual` found by a call that asked for `wanted` */
+function reportedRelationType(wanted, actual) {
+    return wanted !== undefined && hubKeepsNodes() ? wanted : actual;
+}
+/** the relation `name` of the type `type` of a node; on a converted hub the relation of that name, whatever the type */
+function relationOfType(node, type, name) {
+    if (hubKeepsNodes())
+        return relationByName(node, name);
+    return node.children.getElement(type)?.getElement(name);
+}
 /**
  * The children of one relation of a node, a page of them when offset/limit are given. On a converted hub only the
  * page is loaded; on a hub that was not converted the relation is loaded whole, as it always was, and cut.
@@ -127,73 +150,150 @@ function pageOfQuery(req) {
     const limit = read('limit');
     return { offset, limit };
 }
+/** refused changes met by settleChanges() inside a route, given to the answer by settleGraphChanges */
+const pendingRefused = [];
+/** HUB_WRITE_TIMEOUT when it is not set: seconds */
+exports.DEFAULT_HUB_WRITE_TIMEOUT = 30;
+let warnedTimeout;
+/**
+ * The time a request that writes may wait for the hub, in ms, from HUB_WRITE_TIMEOUT (seconds, decimals allowed):
+ * 0 = no limit. Not set: 30 s. A value that is not a number of seconds (0 or more) gives the default, logged once.
+ */
+function hubWriteTimeoutMs(value = process.env.HUB_WRITE_TIMEOUT) {
+    const text = (value ?? '').trim();
+    let seconds = text === '' ? exports.DEFAULT_HUB_WRITE_TIMEOUT : Number(text);
+    if (!Number.isFinite(seconds) || seconds < 0) {
+        if (warnedTimeout !== text) {
+            warnedTimeout = text;
+            console.warn(`[graph] HUB_WRITE_TIMEOUT must be a number of seconds (0 = no limit): ${exports.DEFAULT_HUB_WRITE_TIMEOUT} s used`);
+        }
+        seconds = exports.DEFAULT_HUB_WRITE_TIMEOUT;
+    }
+    // (setTimeout takes at most 2^31 - 1 ms, about 24 days)
+    return Math.min(Math.round(seconds * 1000), 2147483647);
+}
 /**
  * Express middleware: a request that may change links (any method but GET, HEAD, OPTIONS) answers only once the
  * hub took the changes of links made meanwhile (graphSettled of spinal-model-graph). A change the hub refused (a
  * child another program added meanwhile...) was taken back in this program: the answer is then 409 with what was
  * refused and the answer the route gave. On a hub that was not converted graphSettled has nothing to wait for.
+ *
+ * Such a request waits for the hub at most HUB_WRITE_TIMEOUT seconds (30 by default), counted from the moment it
+ * reaches the routes (its body read), wherever it waits (inside the route, or for the confirmation of its answer):
+ * then it is answered 504, the change was sent and may still be applied, and it is logged. What comes after (the
+ * answer of the route, the confirmation or refusal of the hub) is logged, never sent. Reads are not limited.
  */
-/** refused changes met by settleChanges() inside a route, given to the answer by settleGraphChanges */
-const pendingRefused = [];
-function settleGraphChanges(req, res, next) {
-    if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS')
-        return next();
-    const send = res.send.bind(res);
-    let settled = false;
-    let waiting = false;
-    const sendOnce = (b) => {
-        waiting = false;
-        if (res.headersSent)
-            return;
-        send(b);
-    };
-    res.send = function (body) {
-        if (settled) {
-            // (a route that answers twice: the first answer is kept, as express would, without stopping the process)
-            if (!res.headersSent && !waiting)
-                return send(body);
-            console.warn(`[graph] ${req.method} ${req.path}: a second answer was dropped`);
-            return res;
+function createSettleGraphChanges(options = {}) {
+    const settle = options.settle ?? spinal_model_graph_1.graphSettled;
+    const timeoutOf = options.timeoutMs ?? (() => hubWriteTimeoutMs());
+    return function settleGraphChanges(req, res, next) {
+        if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS')
+            return next();
+        const what = `${req.method} ${req.originalUrl.split('?')[0]}`;
+        const send = res.send.bind(res);
+        const started = Date.now();
+        let settled = false;
+        let waiting = false;
+        let timedOut = false;
+        let timer;
+        const stop = () => {
+            if (timer !== undefined)
+                clearTimeout(timer);
+            timer = undefined;
+        };
+        const sendOnce = (b) => {
+            waiting = false;
+            stop();
+            if (res.headersSent)
+                return;
+            send(b);
+        };
+        const limit = timeoutOf();
+        if (limit > 0) {
+            timer = setTimeout(() => {
+                timer = undefined;
+                // (an answer already on its way: res.end, a stream)
+                if (res.headersSent)
+                    return;
+                timedOut = true;
+                waiting = false;
+                const seconds = limit / 1000;
+                console.warn(`[graph] ${what}: no confirmation of the hub within ${seconds} s (HUB_WRITE_TIMEOUT), answered 504; the change may still be applied`);
+                res.status(504);
+                res.type('json');
+                send(JSON.stringify({
+                    message: `The hub did not confirm the change within ${seconds} s. The change was sent and may still be applied: ` +
+                        'read the data again before sending it again.',
+                    timeout: seconds,
+                }));
+            }, limit);
+            // (answered, or the client went away: nothing to limit any more)
+            res.on('finish', stop);
+            res.on('close', stop);
         }
-        settled = true;
-        waiting = true;
-        (0, spinal_model_graph_1.graphSettled)()
-            .then((later) => {
-            // (graphSettled gives the refusals of the whole program since its last call: with requests at the same time
-            // one of them may carry the refusal of another)
-            const refused = pendingRefused.splice(0).concat(later || []);
-            if (!refused || refused.length === 0 || res.statusCode >= 400)
-                return sendOnce(body);
-            const what = refused.map((r) => r.what);
-            console.warn(`[graph] ${req.method} ${req.path}: the hub refused ${what.length} change(s) of links`);
-            res.status(409);
-            res.type('json');
-            let result = body;
-            if (typeof body === 'string') {
-                try {
-                    result = JSON.parse(body);
-                }
-                catch (e) {
-                    result = body;
-                }
+        res.send = function (body) {
+            if (timedOut) {
+                console.warn(`[graph] ${what}: the answer of the route ${Date.now() - started} ms after the start was dropped (answered 504)`);
+                return res;
             }
-            else if (Buffer.isBuffer(body)) {
-                result = undefined;
+            if (settled) {
+                // (a route that answers twice: the first answer is kept, as express would, without stopping the process)
+                if (!res.headersSent && !waiting)
+                    return send(body);
+                console.warn(`[graph] ${what}: a second answer was dropped`);
+                return res;
             }
-            return sendOnce(JSON.stringify({
-                message: 'the hub refused a change of links: it was taken back',
-                refused: what,
-                result,
-            }));
-        })
-            .catch((e) => {
-            console.error('[graph] graphSettled failed', e?.message || e);
-            sendOnce(body);
-        });
-        return res;
+            settled = true;
+            waiting = true;
+            settle()
+                .then((later) => {
+                // (graphSettled gives the refusals of the whole program since its last call: with requests at the same time
+                // one of them may carry the refusal of another)
+                const refused = pendingRefused.splice(0).concat(later || []);
+                if (timedOut) {
+                    const after = `${Date.now() - started} ms after the start (answered 504)`;
+                    if (refused.length === 0)
+                        console.warn(`[graph] ${what}: the hub confirmed the changes of links ${after}`);
+                    else
+                        console.warn(`[graph] ${what}: the hub refused ${refused.length} change(s) of links ${after}: ${refused.map((r) => r.what).join('; ')}`);
+                    return;
+                }
+                if (!refused || refused.length === 0 || res.statusCode >= 400)
+                    return sendOnce(body);
+                const whatRefused = refused.map((r) => r.what);
+                console.warn(`[graph] ${what}: the hub refused ${whatRefused.length} change(s) of links`);
+                res.status(409);
+                res.type('json');
+                let result = body;
+                if (typeof body === 'string') {
+                    try {
+                        result = JSON.parse(body);
+                    }
+                    catch (e) {
+                        result = body;
+                    }
+                }
+                else if (Buffer.isBuffer(body)) {
+                    result = undefined;
+                }
+                return sendOnce(JSON.stringify({
+                    message: 'the hub refused a change of links: it was taken back',
+                    refused: whatRefused,
+                    result,
+                }));
+            })
+                .catch((e) => {
+                console.error('[graph] graphSettled failed', e?.message || e);
+                if (!timedOut)
+                    sendOnce(body);
+            });
+            return res;
+        };
+        next();
     };
-    next();
 }
+/** createSettleGraphChanges with graphSettled and HUB_WRITE_TIMEOUT */
+exports.settleGraphChanges = createSettleGraphChanges();
 /**
  * Waits until the hub answered the changes of links made so far (a hub that keeps its nodes as models of the hub):
  * a node created by them has its dynamic id afterwards. On a hub that was not converted there is nothing to wait for.

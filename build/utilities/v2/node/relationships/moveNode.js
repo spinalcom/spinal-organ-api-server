@@ -47,9 +47,11 @@ async function moveNode(middleware, profileId, nodeId, { from, to }) {
     // spinal-model-graph 4: a relation is its name, whatever its type (on a converted hub every relation is PtrLst).
     // The relations are found by name, and a change of the type alone cannot be made: the source and the
     // destination would be the same relation, and taking the node out of the source would take it out of both.
+    // On a converted hub there is no type: the types given are ignored, and such a move leaves the link unchanged.
+    const sameType = (0, graphHub_1.relationTypeMatches)(from.relationType, to.relationType);
     if (from.parentDynamicId === to.parentDynamicId &&
         from.relationName === to.relationName &&
-        from.relationType !== to.relationType)
+        !sameType)
         throw (0, createErrorMsgItem_1.createErrorMsgItem)(EApiErrorType_1.EApiErrorType.INVALID_REQUEST, 'A relation is its name: its type cannot be changed by a move under the same parent');
     const sourceRelation = (0, graphHub_1.relationByName)(source, from.relationName);
     const destinationRelation = (0, graphHub_1.relationByName)(destination, to.relationName);
@@ -63,7 +65,7 @@ async function moveNode(middleware, profileId, nodeId, { from, to }) {
     if (!sourceExists && !destinationExists)
         throw (0, createErrorMsgItem_1.createErrorMsgItem)(EApiErrorType_1.EApiErrorType.INVALID_REQUEST, 'Source link is absent and destination link is absent');
     const sameLink = from.parentDynamicId === to.parentDynamicId &&
-        from.relationType === to.relationType &&
+        sameType &&
         from.relationName === to.relationName;
     const result = (status, destinationAction, sourceAction) => ({
         data: { nodeDynamicId: nodeId, status, destinationAction, sourceAction },

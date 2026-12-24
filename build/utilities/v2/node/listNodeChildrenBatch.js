@@ -34,6 +34,7 @@ const parseFilterQuery_1 = require("../requestParse/parseFilterQuery");
 const parseElementQuery_1 = require("../requestParse/parseElementQuery");
 const createErrorMsgItem_1 = require("../errorHandler/createErrorMsgItem");
 const EApiErrorType_1 = require("../errorHandler/EApiErrorType");
+const graphHub_1 = require("../../graphHub");
 const SUPPORTED_RELATION_TYPES = ['PtrLst', 'LstPtr', 'Ref'];
 /**
  * Lists the distinct direct children of several parents in one page.
@@ -72,7 +73,8 @@ async function listNodeChildrenBatch(middleware, profileId, query) {
             for (const type of source.children.keys()) {
                 if (!SUPPORTED_RELATION_TYPES.includes(type))
                     continue;
-                if (query.relationType !== undefined && query.relationType !== type)
+                // (a converted hub: the type asked for is ignored, see relationTypeMatches)
+                if (!(0, graphHub_1.relationTypeMatches)(query.relationType, type))
                     continue;
                 const relations = source.children.getElement(type);
                 for (const name of relations.keys()) {

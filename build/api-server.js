@@ -200,7 +200,8 @@ function APIServer(logger, spinalAPIMiddleware) {
     // app.use(logRequestLifecycle);
     app.use(createLogRequestLifecycle(['1', 'true', 'yes'].includes((process.env.LOG_BODY || '').toLowerCase())));
     // useLogger(app, ["1", "true", "yes"].includes((process.env.LOG_BODY || "").toLowerCase()));
-    // changes of links confirmed by the hub before the answer of a request that writes (graphSettled)
+    // changes of links confirmed by the hub before the answer of a request that writes (graphSettled); such a request
+    // waits for the hub at most HUB_WRITE_TIMEOUT seconds, then 504 (reads are not limited)
     app.use('/api', graphHub_1.settleGraphChanges);
     (0, routes_1.default)(logger, app, spinalAPIMiddleware);
     // Express 5 hands the rejections of async routes to the error handlers. One

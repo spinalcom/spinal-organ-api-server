@@ -30,12 +30,14 @@ const spinal_model_graph_1 = require("spinal-model-graph");
 const loadAndValidateNode_1 = require("../../loadAndValidateNode");
 const filterNodes_1 = require("./filterNodes");
 const getNodeData_1 = require("./getNodeData");
+const graphHub_1 = require("../../graphHub");
 const parseInfoQuery_1 = require("../requestParse/parseInfoQuery");
 const parseAttributesQuery_1 = require("../requestParse/parseAttributesQuery");
 const parseFilterQuery_1 = require("../requestParse/parseFilterQuery");
 const getNodeElement_1 = require("./getNodeElement");
 const createErrorMsgItem_1 = require("../errorHandler/createErrorMsgItem");
 const EApiErrorType_1 = require("../errorHandler/EApiErrorType");
+const SUPPORTED_RELATION_TYPES = ['PtrLst', 'LstPtr', 'Ref'];
 exports.relationsQuerySchema = zod_1.z.strictObject({
     relationName: zod_1.z
         .string()
@@ -84,8 +86,11 @@ async function listNodeRelations(middleware, profileId, nodeId, query, grouped, 
     function supportsType(type) {
         if (type === 'LstPtrLst')
             console.warn(`[listNodeRelations] Skipping unsupported relation type LstPtrLst on node ${nodeId}`);
-        return (['PtrLst', 'LstPtr', 'Ref'].includes(type) &&
-            (query.relationType === undefined || query.relationType === type));
+        // (a filter on LstPtrLst, a type this route never lists, keeps nothing on both layouts)
+        return (SUPPORTED_RELATION_TYPES.includes(type) &&
+            (query.relationType === undefined ||
+                SUPPORTED_RELATION_TYPES.includes(query.relationType)) &&
+            (0, graphHub_1.relationTypeMatches)(query.relationType, type));
     }
     async function* relatedNodes() {
         if (direction === 'parents') {
@@ -109,7 +114,11 @@ async function listNodeRelations(middleware, profileId, nodeId, query, grouped, 
                         throw (0, createErrorMsgItem_1.createErrorMsgItem)(EApiErrorType_1.EApiErrorType.INTERNAL_ERROR, 'Relation has no valid parent');
                     if (context && !node.belongsToContext(context))
                         continue;
-                    yield { node, relationType: type, relationName: name };
+                    yield {
+                        node,
+                        relationType: (0, graphHub_1.reportedRelationType)(query.relationType, type),
+                        relationName: name,
+                    };
                 }
             }
             return;
@@ -130,7 +139,11 @@ async function listNodeRelations(middleware, profileId, nodeId, query, grouped, 
                     ? await relation.getChildren(0, false, context)
                     : await relation.getChildren(0, false);
                 for (const child of children) {
-                    yield { node: child, relationType: type, relationName: name };
+                    yield {
+                        node: child,
+                        relationType: (0, graphHub_1.reportedRelationType)(query.relationType, type),
+                        relationName: name,
+                    };
                 }
             }
         }

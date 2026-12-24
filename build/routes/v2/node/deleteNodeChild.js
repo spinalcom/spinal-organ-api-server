@@ -130,9 +130,8 @@ module.exports = function (logger, app, middleware) {
             const profileId = (0, requestUtilities_1.getProfileId)(req);
             const parent = await (0, loadAndValidateNode_1.loadAndValidateNode)(middleware, parentId, profileId);
             const child = await (0, loadAndValidateNode_1.loadAndValidateNode)(middleware, childId, profileId);
-            const relation = parent.children
-                .getElement(relationType)
-                ?.getElement(relationName);
+            // (a converted hub: the relation of that name, whatever the type given; see relationTypeMatches)
+            const relation = (0, graphHub_1.relationOfType)(parent, relationType, relationName);
             const exists = await (0, graphHub_1.relationHasChild)(relation, child);
             if (exists)
                 await parent.removeChild(child, relationName, relationType);
