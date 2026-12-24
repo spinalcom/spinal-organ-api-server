@@ -3,9 +3,9 @@
   "modules": {
     "spinal-core-connectorjs": {
       "repository": "spinalcom/spinal-core-connectorjs",
-      "commit": "dbdc8bda0d8cbb085f6dace889f10ef5a0ec9ad4",
+      "commit": "21bb3858b279bbfd8e638385055ca9b0f9ccdab5",
       "ref": "alpha",
-      "version": "2.10.0"
+      "version": "2.10.2"
     },
     "spinal-core-connectorjs_type": {
       "repository": "spinalcom/spinal-core-connectorjs_type",
@@ -19,9 +19,9 @@
     },
     "spinal-env-viewer-graph-service": {
       "repository": "spinalcom/Spinal-Graph-Service",
-      "commit": "5fc8662922f5135b86b5167fcb28bfe0cf375082",
+      "commit": "34a25a994331821e84870863d4f3a68ccae5344d",
       "ref": "alpha",
-      "version": "2.0.0"
+      "version": "2.0.1"
     },
     "spinal-env-viewer-plugin-control-endpoint-service": {
       "repository": "spinalcom/spinal-env-viewer-plugin-control-endpoint-service",
