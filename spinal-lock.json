@@ -70,8 +70,8 @@
     },
     "spinal-model-analysis": {
       "repository": "spinalcom/spinal-model-analysis",
-      "commit": "e2b667ec5a68bde0e20a2694baea88b7e7a28215",
-      "version": "3.20.2"
+      "commit": "357bd273eb8c5e5e27592bdfca6e75218c0c953f",
+      "version": "3.21.0"
     },
     "spinal-model-bmsnetwork": {
       "repository": "spinalcom/spinal-model-bmsnetwork",
