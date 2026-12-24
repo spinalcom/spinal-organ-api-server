@@ -146,6 +146,7 @@ class SpinalAPIMiddleware {
         return this._waitConnection().then(async (result) => {
             if (spinalIOMiddleware == undefined)
                 spinalIOMiddleware = new spinalIOMiddleware_1.SpinalIOMiddleware(this.conn, this.config);
+            // (spinal-organ-api-pubsub declares a socket.io Server; it takes the http server and makes the socket.io one)
             const io = await (0, spinal_organ_api_pubsub_1.runSocketServer)(server, spinalIOMiddleware);
             return io;
         });
