@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# Next
+
+- POST /api/v1/geographicContext/viewInfo2 : the children of a whole level are loaded together instead of one node after the other. Same answer. On a building of 20,000 nodes the first call after a start goes from 10 s to 2 s, the next ones are 2 times faster.
+
 # 03-11-2026 -> v1.1.23
 
 - Compacted code for control_endpoint routes and now fetch the control endpoints linked to a potential bmsDevice

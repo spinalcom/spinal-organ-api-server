@@ -25,6 +25,7 @@ import {
 import {
   TRelationMap,
 } from '../../utilities/visitNodesWithTypeRelation';
+import { consumeBatch } from '../../utilities/consumeBatch';
 
 import { ISpinalAPIMiddleware } from '../../interfaces';
 import { getProfileId } from '../../utilities/requestUtilities';
@@ -37,40 +38,58 @@ interface EquipmentGroupFilter {
 
 const all_GeoType: string[] = GEOGRAPHIC_TYPES_ORDER.concat(CONTEXT_TYPE);
 
+interface VisitedNode {
+  node: SpinalNode;
+  parent: SpinalNode | null;
+  relation: string | RegExp | null;
+}
+
+// nodes of a level whose children are asked to the hub at the same time
+const LOAD_BATCH_SIZE = 100;
+
 /**
- * BFS traversal returning node + parent + relation used
+ * BFS traversal returning, level by level, node + parent + relation used.
+ * The children of a level are loaded together: one node after the other, the first call on a large
+ * building waited for the hub once per room.
  */
-async function* visitNodesWithParent(
+async function* visitLevelsWithParent(
   root: SpinalNode,
   relationMap: TRelationMap
-): AsyncGenerator<{ node: SpinalNode, parent: SpinalNode | null, relation: string | RegExp | null }> {
+): AsyncGenerator<VisitedNode[]> {
 
   const seen = new Set([root]);
-  const queue: Array<{ node: SpinalNode, parent: SpinalNode | null, relation: string | RegExp | null }> = [
-    { node: root, parent: null, relation: null }
-  ];
+  let level: VisitedNode[] = [{ node: root, parent: null, relation: null }];
 
-  while (queue.length) {
-    const item = queue.shift()!;
-    const node = item.node;
+  while (level.length) {
+    yield level;
 
-    yield item;
+    const loads: { parent: SpinalNode, relation: string | RegExp }[] = [];
+    for (const { node } of level) {
+      const relations = relationMap[node.info.type.get()];
+      if (!relations) continue;
 
-    const type = node.info.type.get();
-    const relations = relationMap[type];
-    if (!relations) continue;
-
-    // Iterate relations individually to track which relation led to each child
-    const relArray = Array.isArray(relations) ? relations : [relations];
-    for (const rel of relArray) {
-      const children = await node.getChildren([rel]);
-      for (const child of children) {
-        if (!seen.has(child)) {
-          seen.add(child);
-          queue.push({ node: child, parent: node, relation: rel });
-        }
+      const names = new Set(node.getRelationNames());
+      // Iterate relations individually to track which relation led to each child
+      const relArray = Array.isArray(relations) ? relations : [relations];
+      for (const relation of relArray) {
+        if (typeof relation === 'string' && !names.has(relation)) continue;
+        loads.push({ parent: node, relation });
       }
     }
+
+    const childrenArrays = await consumeBatch(
+      loads.map(({ parent, relation }) => () => parent.getChildren([relation] as any)),
+      LOAD_BATCH_SIZE
+    );
+
+    level = [];
+    loads.forEach(({ parent, relation }, i) => {
+      for (const child of childrenArrays[i]) {
+        if (seen.has(child)) continue;
+        seen.add(child);
+        level.push({ node: child, parent, relation });
+      }
+    });
   }
 }
 
@@ -413,60 +432,68 @@ module.exports = function (
 
         // TRAVERSE EACH ROOT
         for (const root of roots) {
-          for await (const { node, parent, relation } of visitNodesWithParent(root, relations)) {
-
-            const dynamicId = node._server_id;
-            const parentId = parent ? parent._server_id : null;
-            let type = node.info.type.get();
-
-            // Override type for BIM objects reached via reference relations
-            if (relation === `${REFERENCE_RELATION}.ROOM`) {
-              type = 'roomRef'; // Room reference objects
-            } else if (relation === REFERENCE_RELATION && parent?.info.type.get() === FLOOR_TYPE) {
-              type = 'floorRef'; // Floor reference objects
-            }
+          for await (const level of visitLevelsWithParent(root, relations)) {
+            const types = level.map(({ node, parent, relation }) => {
+              // Override type for BIM objects reached via reference relations
+              if (relation === `${REFERENCE_RELATION}.ROOM`) return 'roomRef'; // Room reference objects
+              if (relation === REFERENCE_RELATION && parent?.info.type.get() === FLOOR_TYPE) return 'floorRef'; // Floor reference objects
+              return node.info.type.get();
+            });
 
             // Filter equipment by allowed groups when using array filter
-            if (type === EQUIPMENT_TYPE && allowedGroupIds !== null) {
-              const parentGroups = await node.getParents('groupHasBIMObject');
-              const belongsToAllowed = parentGroups.some(
-                (g) => allowedGroupIds.has(g.getId().get())
+            let kept: boolean[] | null = null;
+            if (allowedGroupIds !== null) {
+              const allowed = allowedGroupIds;
+              kept = await consumeBatch(
+                level.map(({ node }, i) => async () => {
+                  if (types[i] !== EQUIPMENT_TYPE) return true;
+                  const parentGroups = await node.getParents('groupHasBIMObject');
+                  return parentGroups.some((g) => allowed.has(g.getId().get()));
+                }),
+                LOAD_BATCH_SIZE
               );
-              if (!belongsToAllowed) continue;
             }
 
-            let dbId = null;
-            let alias = null;
+            for (let i = 0; i < level.length; i++) {
+              if (kept && !kept[i]) continue;
+              const { node, parent } = level[i];
+              const type = types[i];
+              const dynamicId = node._server_id;
+              const parentId = parent ? parent._server_id : null;
 
-            if (type === REFERENCE_TYPE || type === EQUIPMENT_TYPE || type === 'roomRef' || type === 'floorRef') {
-              dbId = node.info.dbid.get();
-              alias = getAlias(node.info.bimFileId.get());
-            }
+              let dbId = null;
+              let alias = null;
 
-            // Ensure current node exists
-            if (!nodes[dynamicId]) {
-              nodes[dynamicId] = {
-                parentId,
-                children: [],
-                dbId,
-                bimFileAlias: alias,
-                type
-              };
-            }
+              if (type === REFERENCE_TYPE || type === EQUIPMENT_TYPE || type === 'roomRef' || type === 'floorRef') {
+                dbId = node.info.dbid.get();
+                alias = getAlias(node.info.bimFileId.get());
+              }
 
-            // Ensure parent exists & register child
-            if (parentId !== null) {
-              if (!nodes[parentId]) {
-                nodes[parentId] = {
-                  parentId: null,
+              // Ensure current node exists
+              if (!nodes[dynamicId]) {
+                nodes[dynamicId] = {
+                  parentId,
                   children: [],
-                  dbId: null,
-                  bimFileAlias: null,
-                  type: parent!.info.type.get()
+                  dbId,
+                  bimFileAlias: alias,
+                  type
                 };
               }
 
-              nodes[parentId].children.push(dynamicId);
+              // Ensure parent exists & register child
+              if (parentId !== null) {
+                if (!nodes[parentId]) {
+                  nodes[parentId] = {
+                    parentId: null,
+                    children: [],
+                    dbId: null,
+                    bimFileAlias: null,
+                    type: parent!.info.type.get()
+                  };
+                }
+
+                nodes[parentId].children.push(dynamicId);
+              }
             }
           }
         }
