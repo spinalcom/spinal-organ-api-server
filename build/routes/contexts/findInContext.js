@@ -261,10 +261,7 @@ async function getNodeWithSearchOption(context, searchOption, searchValue, spina
         node = await spinalAPIMiddleware.load(parseInt(searchValue, 10), profileId);
     }
     if (searchOption === 'staticId') {
-        node = await (0, graphHub_1.nodeByStaticId)(searchValue);
-        if (typeof node === 'undefined') {
-            node = await (0, findOneInContext_1.findOneInContext)(context, context, (n) => n.getId().get() === searchValue);
-        }
+        node = await (0, graphHub_1.nodeOfContextByStaticId)(context, searchValue);
     }
     if (searchOption === 'name') {
         node = await (0, findOneInContext_1.findOneInContext)(context, context, (n) => n.getName().get() === searchValue &&

@@ -26,6 +26,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.settleGraphChanges = exports.DEFAULT_HUB_WRITE_TIMEOUT = void 0;
 exports.hubKeepsNodes = hubKeepsNodes;
 exports.nodeByStaticId = nodeByStaticId;
+exports.nodeOfContextByStaticId = nodeOfContextByStaticId;
 exports.relationDynamicId = relationDynamicId;
 exports.relationOwnerId = relationOwnerId;
 exports.relationByName = relationByName;
@@ -41,6 +42,7 @@ exports.addContextToProfileGraph = addContextToProfileGraph;
 exports.relationHasChild = relationHasChild;
 const spinal_model_graph_1 = require("spinal-model-graph");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
+const findOneInContext_1 = require("./findOneInContext");
 /** the hub keeps its nodes as models of the hub (a converted hub) */
 function hubKeepsNodes() {
     try {
@@ -69,6 +71,29 @@ async function nodeByStaticId(id) {
     catch (e) {
         return undefined;
     }
+}
+/**
+ * A node of a context by its static id. A converted hub answers for all its nodes: when it has none of that id the
+ * context is not walked, which loaded it whole for each id that does not exist (a program asking again and again for
+ * a ticket that was removed). On another hub: the nodes known, then the walk of the context, as before.
+ */
+async function nodeOfContextByStaticId(context, id) {
+    if (typeof id === 'string' && id !== '' && hubKeepsNodes() && !spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(id)) {
+        try {
+            const [found] = await (0, spinal_model_graph_1.nodesByStaticId)([id]);
+            const node = found.find((n) => n.belongsToContext(context)) || found[0];
+            if (node)
+                spinal_env_viewer_graph_service_1.SpinalGraphService._addNode(node);
+            return node;
+        }
+        catch (e) {
+            // the hub did not answer: the walk below
+        }
+    }
+    const node = await nodeByStaticId(id);
+    if (node)
+        return node;
+    return (0, findOneInContext_1.findOneInContext)(context, context, (n) => n.getId().get() === id);
 }
 /**
  * The dynamic id of a relation as the lists give it: null on a converted hub, where a relation has none (the

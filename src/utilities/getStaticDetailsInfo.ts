@@ -268,22 +268,21 @@ async function getRoomParent(room: SpinalNode<any>): Promise<INodeInfo[]> {
 async function getEquipmentGroupParent(
   node: SpinalNode<any>
 ): Promise<INodeInfo[]> {
-  const parents = await SpinalGraphService.getParents(node.getId().get(), [
-    'hasBimObject',
-    'groupHasBIMObject',
-  ]);
+  // the nodes themselves : SpinalGraphService.getParents also describes each parent with the ids of all its children
+  const parents = await node.getParents(['hasBimObject', 'groupHasBIMObject']);
 
   const groupParents: INodeInfo[] = [];
   for (const parent of parents) {
-    if (!(parent.type.get() === 'RoomContext')) {
-      const realNode = SpinalGraphService.getRealNode(parent.id.get());
-      const info = {
-        dynamicId: realNode._server_id,
-        staticId: parent.id.get(),
-        name: parent.name.get(),
-        type: parent.type.get(),
-      };
-      groupParents.push(info);
+    if (!(parent instanceof SpinalNode)) continue;
+    //@ts-ignore
+    SpinalGraphService._addNode(parent);
+    if (!(parent.info.type.get() === 'RoomContext')) {
+      groupParents.push({
+        dynamicId: parent._server_id,
+        staticId: parent.info.id.get(),
+        name: parent.info.name.get(),
+        type: parent.info.type.get(),
+      });
     }
   }
   return groupParents;

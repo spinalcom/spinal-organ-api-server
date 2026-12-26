@@ -23,7 +23,7 @@
  */
 
 // import spinalAPIMiddleware from '../../spinalAPIMiddleware';
-import { nodeByStaticId } from '../../utilities/graphHub';
+import { nodeByStaticId, nodeOfContextByStaticId } from '../../utilities/graphHub';
 import * as express from 'express';
 import {
   childrensNode,
@@ -313,14 +313,7 @@ async function getNodeWithSearchOption(
     node = await spinalAPIMiddleware.load(parseInt(searchValue, 10), profileId);
   }
   if (searchOption === 'staticId') {
-    node = await nodeByStaticId(searchValue);
-    if (typeof node === 'undefined') {
-      node = await findOneInContext(
-        context,
-        context,
-        (n) => n.getId().get() === searchValue
-      );
-    }
+    node = await nodeOfContextByStaticId(context, searchValue);
   }
   if (searchOption === 'name') {
     node = await findOneInContext(

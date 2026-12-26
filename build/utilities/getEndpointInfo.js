@@ -25,10 +25,11 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getEndpointsInfo = getEndpointsInfo;
 exports.getEndpointsInfoFormat2 = getEndpointsInfoFormat2;
+const consumeBatch_1 = require("./consumeBatch");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const spinal_env_viewer_plugin_documentation_service_1 = require("spinal-env-viewer-plugin-documentation-service");
 const spinal_model_bmsnetwork_1 = require("spinal-model-bmsnetwork");
-const corseChildrenAndParentNode_1 = require("./corseChildrenAndParentNode");
+const ENDPOINT_BATCH_SIZE = 100;
 const BMS_ENDPOINT_RELATIONS = [
     'hasEndPoint',
     spinal_model_bmsnetwork_1.SpinalBmsDevice.relationName,
@@ -36,20 +37,19 @@ const BMS_ENDPOINT_RELATIONS = [
     spinal_model_bmsnetwork_1.SpinalBmsEndpointGroup.relationName,
 ];
 async function getEndpointsInfo(spinalAPIMiddleware, profilId, dynamicId, includeDetails = false) {
-    const nodes = [];
     spinalAPIMiddleware.getGraph();
     const node = await spinalAPIMiddleware.load(dynamicId, profilId);
     // @ts-ignore
     spinal_env_viewer_graph_service_1.SpinalGraphService._addNode(node);
     const endpoints = await spinal_env_viewer_graph_service_1.SpinalGraphService.findNodesByType(node.getId().get(), BMS_ENDPOINT_RELATIONS, spinal_model_bmsnetwork_1.SpinalBmsEndpoint.nodeTypeName);
-    for (const endpoint of endpoints) {
+    // the endpoints of a node are asked to the hub together, not one after the other
+    return (0, consumeBatch_1.consumeBatch)(endpoints.map((endpoint) => async () => {
         //const realNode = SpinalGraphService.getRealNode(endpoint.id.get())
         const element = await endpoint.element.load();
         const currentValue = element.currentValue?.get();
         const unit = element.unit?.get();
         let saveTimeSeries = element.saveTimeSeries?.get();
-        const childrens_list = (0, corseChildrenAndParentNode_1.childrensNode)(endpoint);
-        const hasTimeSeries = childrens_list.some((child) => child.name === 'hasTimeSeries');
+        const hasTimeSeries = endpoint.getRelationNames().includes('hasTimeSeries');
         let controlValue = undefined;
         let timeSeriesMaxDay = undefined;
         if (includeDetails) {
@@ -78,18 +78,16 @@ async function getEndpointsInfo(spinalAPIMiddleware, profilId, dynamicId, includ
             controlValue: controlValue,
             lastUpdate: endpoint.info?.directModificationDate?.get(),
         };
-        nodes.push(info);
-    }
-    return nodes;
+        return info;
+    }), ENDPOINT_BATCH_SIZE);
 }
 async function getEndpointsInfoFormat2(spinalAPIMiddleware, profilId, dynamicId) {
-    const nodes = [];
     spinalAPIMiddleware.getGraph();
     const node = await spinalAPIMiddleware.load(dynamicId, profilId);
     // @ts-ignore
     spinal_env_viewer_graph_service_1.SpinalGraphService._addNode(node);
     const endpoints = await spinal_env_viewer_graph_service_1.SpinalGraphService.findNodesByType(node.getId().get(), BMS_ENDPOINT_RELATIONS, spinal_model_bmsnetwork_1.SpinalBmsEndpoint.nodeTypeName);
-    for (const endpoint of endpoints) {
+    return (0, consumeBatch_1.consumeBatch)(endpoints.map((endpoint) => async () => {
         const element = await endpoint.element.load();
         const currentValue = element.currentValue?.get();
         const unit = element.unit?.get();
@@ -101,9 +99,8 @@ async function getEndpointsInfoFormat2(spinalAPIMiddleware, profilId, dynamicId)
             value: currentValue,
             unit: unit,
         };
-        nodes.push(info);
-    }
-    return nodes;
+        return info;
+    }), ENDPOINT_BATCH_SIZE);
 }
 exports.default = getEndpointsInfo;
 //# sourceMappingURL=getEndpointInfo.js.map

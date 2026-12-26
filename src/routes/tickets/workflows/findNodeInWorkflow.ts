@@ -22,12 +22,11 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import { nodeByStaticId } from '../../../utilities/graphHub';
+import { nodeOfContextByStaticId } from '../../../utilities/graphHub';
 import type { ISpinalAPIMiddleware } from '../../../interfaces';
 import type { Workflow } from '../interfacesWorkflowAndTickets';
 import { SpinalGraphService } from 'spinal-env-viewer-graph-service';
 import { SpinalNode } from 'spinal-model-graph';
-import { findOneInContext } from '../../../utilities/findOneInContext';
 import * as express from 'express';
 import { getProfileId } from '../../../utilities/requestUtilities';
 import { TICKET_CONTEXT_TYPE } from 'spinal-service-ticket';
@@ -96,14 +95,7 @@ module.exports = function (
           TICKET_CONTEXT_TYPE
         );
 
-        let node = await nodeByStaticId(req.params.nodeId);
-        if (typeof node === 'undefined') {
-          node = await findOneInContext(
-            workflow,
-            workflow,
-            (n) => n.info.id.get() === req.params.nodeId
-          );
-        }
+        const node = await nodeOfContextByStaticId(workflow, req.params.nodeId);
         if (node instanceof SpinalNode && node.belongsToContext(workflow)) {
           const info: Workflow = {
             dynamicId: node._server_id,

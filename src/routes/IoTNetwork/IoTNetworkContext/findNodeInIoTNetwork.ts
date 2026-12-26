@@ -22,9 +22,8 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import { nodeByStaticId } from '../../../utilities/graphHub';
+import { nodeByStaticId, nodeOfContextByStaticId } from '../../../utilities/graphHub';
 import { SpinalContext, SpinalNode, SpinalGraphService } from 'spinal-env-viewer-graph-service'
-import { findOneInContext } from '../../../utilities/findOneInContext';
 // import spinalAPIMiddleware from '../../../spinalAPIMiddleware';
 import * as express from 'express';
 import { IoTNetwork } from '../interfacesEndpointAndTimeSeries'
@@ -85,11 +84,11 @@ module.exports = function (logger, app: express.Express, spinalAPIMiddleware: IS
     try {
       const profileId = getProfileId(req);
       const IoTNetwork: SpinalNode<any> = await spinalAPIMiddleware.load(parseInt(req.params.IoTNetworkId, 10), profileId);
-      let node = await nodeByStaticId(req.params.nodeId);
-
-
-      if (IoTNetwork.getType().get() === "Network" && typeof node === "undefined") {
-        node = await findOneInContext(IoTNetwork, IoTNetwork, (n) => n.getId().get() === req.params.nodeId)
+      const isNetwork = IoTNetwork.getType().get() === "Network";
+      const node = isNetwork
+        ? await nodeOfContextByStaticId(IoTNetwork, req.params.nodeId)
+        : await nodeByStaticId(req.params.nodeId);
+      if (isNetwork) {
         if (typeof node === "undefined") {
           return res.status(404).send("node Not found");
         }

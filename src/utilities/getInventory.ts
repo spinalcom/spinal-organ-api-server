@@ -1,4 +1,5 @@
 import { ISpinalAPIMiddleware } from '../interfaces';
+import { consumeBatch } from './consumeBatch';
 import {
     SpinalNode,
     SpinalGraphService,
@@ -32,6 +33,16 @@ function parseOptionalIds(values: any): number[] | undefined {
     return ids.length > 0 ? ids : undefined;
 }
 
+
+// items asked to the hub at the same time, and groups (each one may hold thousands of items)
+const ITEM_BATCH_SIZE = 200;
+const GROUP_BATCH_SIZE = 20;
+
+// Runs load on every item, batch by batch, and gives the results in the order of the items. Asked together, the hub
+// answers a batch in one request ; one item after the other it was one request each.
+function inBatches<T, R>(items: T[], load: (item: T) => Promise<R>, size = ITEM_BATCH_SIZE): Promise<R[]> {
+    return consumeBatch(items.map((item) => () => load(item)), size);
+}
 
 async function getRoomInventory(
     spinalAPIMiddleware: ISpinalAPIMiddleware,
@@ -117,43 +128,42 @@ async function classifyItemsByContext(groupContext: SpinalNode<any>, reqInfo: an
         categories = categories.filter(e => e.getName().get() === reqInfo.category);
     }
 
-    for (const category of categories) {
-        let groups: any[] = await category.getChildren("hasGroup");
+    const groupsOfCategories: any[][] = await inBatches(categories, async (category) => {
+        const groups: any[] = await category.getChildren("hasGroup");
         if (groupIds && groupIds.length > 0) {
-            groups = groups.filter(e => groupIds.includes(e._server_id));
+            return groups.filter(e => groupIds.includes(e._server_id));
         } else if (reqInfo.groups && reqInfo.groups.length > 0) {
-            groups = groups.filter(e => reqInfo.groups.includes(e.getName().get()));
+            return groups.filter(e => reqInfo.groups.includes(e.getName().get()));
+        }
+        return groups;
+    });
+
+    const groups = groupsOfCategories.flat();
+    const itemsOfGroups: any[][] = onlyCounts
+        ? []
+        : await inBatches(groups, (group) => group.getChildren(groupToItemRelation), GROUP_BATCH_SIZE);
+    const extras = await getExtras(itemsOfGroups.flat(), reqInfo);
+
+    groups.forEach((group, i) => {
+        const groupEntry: any = {
+            name: group.getName().get(),
+            dynamicId: group._server_id,
+            type: group.getType().get(),
+            color: group.info.color?.get(),
+            icon: group.info.icon?.get(),
+        };
+
+        if (onlyCounts) {
+            groupEntry.itemsCount = getRelationChildrenCount(group, groupToItemRelation);
+        } else {
+            groupEntry.groupItems = itemsOfGroups[i].map((item) => ({
+                ...getDetail(item, reqInfo),
+                ...extras(item)
+            }));
         }
 
-        for (const group of groups) {
-            const groupEntry: any = {
-                name: group.getName().get(),
-                dynamicId: group._server_id,
-                type: group.getType().get(),
-                color: group.info.color?.get(),
-                icon: group.info.icon?.get(),
-            };
-
-            if (onlyCounts) {
-                groupEntry.itemsCount = getRelationChildrenCount(group, groupToItemRelation);
-            } else {
-                const items: any[] = await group.getChildren(groupToItemRelation);
-                const groupItems = [];
-                for (const item of items) {
-                    const position = reqInfo.includePosition ? await getCoordinate(item) : undefined;
-                    const area = reqInfo.includeArea ? await getArea(item) : undefined;
-                    groupItems.push({
-                        ...getDetail(item, reqInfo),
-                        position,
-                        area
-                    });
-                }
-                groupEntry.groupItems = groupItems;
-            }
-
-            res.push(groupEntry);
-        }
-    }
+        res.push(groupEntry);
+    });
 
     return res;
 }
@@ -187,8 +197,9 @@ async function getFloorInventory(
 
     const equipmentList: any[] = [];
 
-    for (const room of rooms) {
-        const equipments = await room.getChildren("hasBimObject");
+    const equipmentsOfRooms = await inBatches(rooms, (room) => room.getChildren("hasBimObject"));
+    for (const [i, room] of rooms.entries()) {
+        const equipments = equipmentsOfRooms[i];
         for (const equipment of equipments) {
             const additionalInfo = {};
             additionalInfo['room'] = {
@@ -224,61 +235,70 @@ async function classifyItemsByGroup(itemList: SpinalNode<any>[], groupContext: S
     const groupIds = parseOptionalIds(reqInfo.groupIds);
     const categoryId = parseOptionalId(reqInfo.categoryId);
     const res = [];
-    const assignedItemIds = new Set<number>();
-    for (const item of itemList) {
-        let parentGroups = groupContext.getType().get() === 'geographicRoomGroupContext' ? await item.getParentsInContext(groupContext, "groupHasgeographicRoom") : await item.getParentsInContext(groupContext, "groupHasBIMObject");
+
+    // 1. the groups of every item, in the category asked for
+    const isRoomContext = groupContext.getType().get() === 'geographicRoomGroupContext';
+    const groupToItemRelation = isRoomContext ? "groupHasgeographicRoom" : "groupHasBIMObject";
+    const inCategory = new Map<SpinalNode<any>, Promise<boolean>>(); // a group holds many items : its category is read once
+    const isInCategory = (group: SpinalNode<any>): Promise<boolean> => {
+        let found = inCategory.get(group);
+        if (!found) {
+            found = group.getParentsInContext(groupContext as any, "hasGroup").then((categories) =>
+                categories.some(e => categoryId !== undefined
+                    ? e._server_id === categoryId
+                    : e.getName().get() === reqInfo.category));
+            inCategory.set(group, found);
+        }
+        return found;
+    };
+    const groupsOfItems: SpinalNode<any>[][] = await inBatches(itemList, async (item) => {
+        let parentGroups = await item.getParentsInContext(groupContext as any, groupToItemRelation);
         if (groupIds && groupIds.length > 0) {
             parentGroups = parentGroups.filter(e => groupIds.includes(e._server_id));
         } else if (reqInfo.groups && reqInfo.groups.length > 0) {
             parentGroups = parentGroups.filter(e => reqInfo.groups.includes(e.getName().get()));
         }
-        for (const parentGroup of parentGroups) {
-            const parentCategories = await parentGroup.getParentsInContext(groupContext, "hasGroup");
-            const parentCategory = categoryId !== undefined
-                ? parentCategories.find(e => e._server_id === categoryId)
-                : parentCategories.find(e => e.getName().get() === reqInfo.category);
-            if (!parentCategory) continue;
-            assignedItemIds.add(item._server_id);
-            if (!res.find(e => e.name === parentGroup.getName().get())) {
-                res.push({
-                    name: parentGroup.getName().get(),
+        const kept = await Promise.all(parentGroups.map(isInCategory));
+        return parentGroups.filter((_, i) => kept[i]);
+    });
+
+    // 2. what is asked for with the items of the answer
+    const assigned = new Set<number>();
+    itemList.forEach((item, i) => { if (groupsOfItems[i].length > 0) assigned.add(item._server_id); });
+    const extras = await getExtras(
+        reqInfo.includeUnassignedItems ? itemList : itemList.filter(item => assigned.has(item._server_id)),
+        reqInfo
+    );
+    const describe = (item: SpinalNode<any>) => ({
+        ...getDetail(item, reqInfo),
+        ...mapAdditionalInfo.get(item._server_id),
+        ...extras(item)
+    });
+
+    // 3. the answer, in the order of the items
+    const groupsByName = new Map<string, any>();
+    itemList.forEach((item, i) => {
+        for (const parentGroup of groupsOfItems[i]) {
+            const name = parentGroup.getName().get();
+            let group = groupsByName.get(name);
+            if (!group) {
+                group = {
+                    name,
                     dynamicId: parentGroup._server_id,
                     type: parentGroup.getType().get(),
                     color: parentGroup.info.color?.get(),
                     icon: parentGroup.info.icon?.get(),
                     groupItems: []
-                })
+                };
+                groupsByName.set(name, group);
+                res.push(group);
             }
-            const group = res.find(e => e.name === parentGroup.getName().get());
-            const additionalInfo = mapAdditionalInfo.get(item._server_id);
-            const position = reqInfo.includePosition ? await getCoordinate(item) : undefined;
-            const area = reqInfo.includeArea ? await getArea(item) : undefined;
-            group.groupItems.push({
-                ...getDetail(item, reqInfo),
-                ...additionalInfo,
-                position,
-                area
-            });
-
-
+            group.groupItems.push(describe(item));
         }
-    }
+    });
 
     if (reqInfo.includeUnassignedItems) {
-        const unassignedItems = [];
-        for (const item of itemList) {
-            if (!assignedItemIds.has(item._server_id)) {
-                const additionalInfo = mapAdditionalInfo.get(item._server_id);
-                const position = reqInfo.includePosition ? await getCoordinate(item) : undefined;
-                const area = reqInfo.includeArea ? await getArea(item) : undefined;
-                unassignedItems.push({
-                    ...getDetail(item, reqInfo),
-                    ...additionalInfo,
-                    position,
-                    area
-                });
-            }
-        }
+        const unassignedItems = itemList.filter(item => !assigned.has(item._server_id)).map(describe);
         if (unassignedItems.length > 0) {
             res.push({
                 name: 'unassignedItems',
@@ -288,6 +308,24 @@ async function classifyItemsByGroup(itemList: SpinalNode<any>[], groupContext: S
     }
 
     return res;
+}
+
+// The position and the area of items when they are asked for, loaded together ; gives them item by item.
+async function getExtras(items: SpinalNode<any>[], reqInfo: any) {
+    const unique = reqInfo.includePosition || reqInfo.includeArea ? Array.from(new Set(items)) : [];
+    const loaded = await inBatches(unique, async (item) => {
+        const [position, area] = await Promise.all([
+            reqInfo.includePosition ? getCoordinate(item) : undefined,
+            reqInfo.includeArea ? getArea(item) : undefined
+        ]);
+        return { position, area };
+    });
+    const byItem = new Map(unique.map((item, i) => [item, loaded[i]]));
+    return (item: SpinalNode<any>) => {
+        const { position, area } = byItem.get(item) || { position: undefined, area: undefined };
+        // a copy : the same item may be in several groups of the answer
+        return { position: position && { ...position }, area };
+    };
 }
 
 async function getCoordinate(equipment: SpinalNode<any>) {

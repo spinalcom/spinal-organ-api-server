@@ -3,6 +3,9 @@
 # Next
 
 - POST /api/v1/geographicContext/viewInfo2 : the children of a whole level are loaded together instead of one node after the other. Same answer. On a building of 20,000 nodes the first call after a start goes from 10 s to 2 s, the next ones are 2 times faster.
+- Inventories of a floor, a building and a room, POST /api/v1/equipment/read_static_details_multiple, endpoint lists and ticket lists : what a list needs is asked to the hub together instead of one item after the other. Same answers. On a floor of 1,500 equipment with the positions the first call goes from 20 s to 2 s.
+- POST /api/v1/equipment/read_static_details_multiple and the endpoint lists : no description of the relations is made when only a name is needed ; once loaded they answer 30 to 50 % faster.
+- Search of a node by its static id (find_node_in_context, find in a workflow or in an IoT network, commands) : on a converted hub, an id that does not exist is answered at once ; the whole context was walked for each one.
 
 # 03-11-2026 -> v1.1.23
 

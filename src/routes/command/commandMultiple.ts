@@ -22,7 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import { nodeByStaticId } from '../../utilities/graphHub';
+import { nodeByStaticId, nodeOfContextByStaticId } from '../../utilities/graphHub';
 import spinalAPIMiddleware from '../../spinalAPIMiddleware';
 import * as express from 'express';
 import {
@@ -32,7 +32,6 @@ import {
 } from 'spinal-env-viewer-graph-service';
 import { updateControlEndpointWithAnalytic } from './../../utilities/upstaeControlEndpoint'
 import { NetworkService, InputDataEndpoint, InputDataEndpointDataType, InputDataEndpointType } from "spinal-model-bmsnetwork"
-import { findOneInContext } from '../../utilities/findOneInContext';
 import { spinalCore, FileSystem } from 'spinal-core-connectorjs_type';
 
 import { ISpinalAPIMiddleware } from '../../interfaces';
@@ -210,17 +209,8 @@ async function loadContextByStaticId(contextStaticId: string) {
 }
 
 async function loadNodeByStaticId(nodeStaticId: string, context: SpinalContext<any>) {
-  let resultNode = await nodeByStaticId(nodeStaticId);
   console.log("context", context.getName().get());
-
-  if (typeof resultNode === 'undefined') {
-    resultNode = await findOneInContext(
-      context,
-      context,
-      (n) => n.getId().get() === nodeStaticId
-    );
-  }
-  return resultNode;
+  return nodeOfContextByStaticId(context, nodeStaticId);
 }
 
 function isNumeric(str) {

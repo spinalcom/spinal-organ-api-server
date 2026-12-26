@@ -25,7 +25,6 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 const graphHub_1 = require("../../../utilities/graphHub");
 const spinal_model_graph_1 = require("spinal-model-graph");
-const findOneInContext_1 = require("../../../utilities/findOneInContext");
 const requestUtilities_1 = require("../../../utilities/requestUtilities");
 const spinal_service_ticket_1 = require("spinal-service-ticket");
 const loadAndValidateNode_1 = require("../../../utilities/loadAndValidateNode");
@@ -78,10 +77,7 @@ module.exports = function (logger, app, spinalAPIMiddleware) {
             const profileId = (0, requestUtilities_1.getProfileId)(req);
             //  check workflow
             const workflow = await (0, loadAndValidateNode_1.loadAndValidateNode)(spinalAPIMiddleware, parseInt(req.params.workflowId, 10), profileId, spinal_service_ticket_1.TICKET_CONTEXT_TYPE);
-            let node = await (0, graphHub_1.nodeByStaticId)(req.params.nodeId);
-            if (typeof node === 'undefined') {
-                node = await (0, findOneInContext_1.findOneInContext)(workflow, workflow, (n) => n.info.id.get() === req.params.nodeId);
-            }
+            const node = await (0, graphHub_1.nodeOfContextByStaticId)(workflow, req.params.nodeId);
             if (node instanceof spinal_model_graph_1.SpinalNode && node.belongsToContext(workflow)) {
                 const info = {
                     dynamicId: node._server_id,

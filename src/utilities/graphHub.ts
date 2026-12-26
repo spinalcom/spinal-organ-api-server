@@ -32,9 +32,12 @@ import {
   childrenPage,
   graphLayout,
   graphSettled,
+  nodesByStaticId,
   SpinalNode,
 } from 'spinal-model-graph';
+import type { SpinalContext } from 'spinal-model-graph';
 import { SpinalGraphService } from 'spinal-env-viewer-graph-service';
+import { findOneInContext } from './findOneInContext';
 
 /** the hub keeps its nodes as models of the hub (a converted hub) */
 export function hubKeepsNodes(): boolean {
@@ -60,6 +63,30 @@ export async function nodeByStaticId(id: string): Promise<SpinalNode<any> | unde
   } catch (e) {
     return undefined;
   }
+}
+
+/**
+ * A node of a context by its static id. A converted hub answers for all its nodes: when it has none of that id the
+ * context is not walked, which loaded it whole for each id that does not exist (a program asking again and again for
+ * a ticket that was removed). On another hub: the nodes known, then the walk of the context, as before.
+ */
+export async function nodeOfContextByStaticId(
+  context: SpinalNode<any>,
+  id: string
+): Promise<SpinalNode<any> | undefined> {
+  if (typeof id === 'string' && id !== '' && hubKeepsNodes() && !SpinalGraphService.getRealNode(id)) {
+    try {
+      const [found] = await nodesByStaticId([id]);
+      const node = found.find((n) => n.belongsToContext(context as SpinalContext<any>)) || found[0];
+      if (node) (<any>SpinalGraphService)._addNode(node);
+      return node;
+    } catch (e) {
+      // the hub did not answer: the walk below
+    }
+  }
+  const node = await nodeByStaticId(id);
+  if (node) return node;
+  return findOneInContext(context as any, context as any, (n) => n.getId().get() === id);
 }
 
 /**

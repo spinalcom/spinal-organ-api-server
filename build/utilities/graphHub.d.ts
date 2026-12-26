@@ -8,6 +8,12 @@ export declare function hubKeepsNodes(): boolean;
  */
 export declare function nodeByStaticId(id: string): Promise<SpinalNode<any> | undefined>;
 /**
+ * A node of a context by its static id. A converted hub answers for all its nodes: when it has none of that id the
+ * context is not walked, which loaded it whole for each id that does not exist (a program asking again and again for
+ * a ticket that was removed). On another hub: the nodes known, then the walk of the context, as before.
+ */
+export declare function nodeOfContextByStaticId(context: SpinalNode<any>, id: string): Promise<SpinalNode<any> | undefined>;
+/**
  * The dynamic id of a relation as the lists give it: null on a converted hub, where a relation has none (the
  * relation is named there by its node and its name: nodeDynamicId + name).
  */
