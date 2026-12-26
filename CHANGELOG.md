@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# Next
+
+- POST /api/v1/geographicContext/viewInfo2, inventories of a floor, a building and a room, POST /api/v1/equipment/read_static_details_multiple, endpoint lists and ticket lists : what a list needs is asked to the hub together instead of one item after the other. Same answers. On a floor of 1,300 equipment with the positions the first call goes from 70 s to 4 s, and the hub works less.
+
 # 03-11-2026 -> v1.1.23
 
 - Compacted code for control_endpoint routes and now fetch the control endpoints linked to a potential bmsDevice

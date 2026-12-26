@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { consumeBatch } from './consumeBatch';
 import {
   SpinalNode,
   SpinalGraphService,
@@ -35,7 +36,6 @@ async function getTicketListInfo(
   dynamicId: number,
   includeAttachedItems = false
 ) {
-  const nodes = [];
   await spinalAPIMiddleware.getGraph();
   const node: SpinalNode = await spinalAPIMiddleware.load(dynamicId, profileId);
   //@ts-ignore
@@ -43,18 +43,17 @@ async function getTicketListInfo(
   const ticketList = await node.getChildren(
     'SpinalSystemServiceTicketHasTicket'
   );
-  for (const ticket of ticketList) {
+  // the tickets of a node are asked to the hub together, not one after the other
+  return consumeBatch(ticketList.map((ticket) => () => {
     //@ts-ignore
     SpinalGraphService._addNode(ticket);
-    const info = await getTicketDetails(
+    return getTicketDetails(
       spinalAPIMiddleware,
       profileId,
       ticket._server_id,
       includeAttachedItems
     );
-    nodes.push(info);
-  }
-  return nodes;
+  }), 50);
 }
 
 export { getTicketListInfo };
