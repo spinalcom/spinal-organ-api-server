@@ -28,6 +28,7 @@ import { preloadingScript, type IPreloadingScript } from './preloadingScript';
 import { findNodeSnapshot, runSnapshotPreloader } from './snapshotPreloader';
 import { takeNodeSnapshot } from '../routes/snapshot/snapshotUtils';
 import { getStartupRole, type IStartupRole } from './startupRole';
+import { keepBuildingInMemory, warmBuilding } from './warmBuilding';
 
 /**
  * What `runPreloading` did before it resolved.
@@ -92,6 +93,7 @@ export async function runPreloading(
     if (await runScript(spinalAPIMiddleware, profileId, scriptOptions)) {
       snapshotAfterScript(spinalAPIMiddleware, startupRole);
     }
+    loadBuilding(spinalAPIMiddleware, profileId);
     return 'script';
   }
 
@@ -102,6 +104,7 @@ export async function runPreloading(
       console.log(
         `${instance}listening right away, no node snapshot to load, the other instances run the preloading script`
       );
+      loadBuilding(spinalAPIMiddleware, profileId);
       return 'none';
     }
     console.log(
@@ -111,7 +114,7 @@ export async function runPreloading(
       (err) => {
         console.error(`Error running the snapshot preloader:`, err?.message ?? err);
       }
-    );
+    ).then(() => loadBuilding(spinalAPIMiddleware, profileId));
     return 'snapshot';
   }
 
@@ -132,8 +135,22 @@ export async function runPreloading(
     if (await runScript(spinalAPIMiddleware, profileId, scriptOptions)) {
       snapshotAfterScript(spinalAPIMiddleware, startupRole);
     }
+    await loadBuilding(spinalAPIMiddleware, profileId);
   })();
   return 'background';
+}
+
+/**
+ * Loads the building in the background when KEEP_BUILDING_IN_MEMORY=1. Comes last : it only reads what the snapshot
+ * and the script did not, and the snapshot stays the nodes that were asked for.
+ */
+async function loadBuilding(spinalAPIMiddleware: ISpinalAPIMiddleware, profileId: string): Promise<void> {
+  if (!keepBuildingInMemory()) return;
+  try {
+    await warmBuilding(spinalAPIMiddleware, profileId);
+  } catch (err) {
+    console.error(`Error loading the building in memory:`, err?.message ?? err);
+  }
 }
 
 /**

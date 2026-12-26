@@ -43,6 +43,7 @@ export * from "../preloadingScript/runPreloading";
 export * from "../preloadingScript/startupRole";
 export * from "../preloadingScript/snapshotPreloader";
 export * from "../preloadingScript/requestActivity";
+export * from "../preloadingScript/warmBuilding";
 export * from "../routes/snapshot/snapshotUtils";
 import { registerMonitoringAgent } from "spinal-agent-monitoring";
 

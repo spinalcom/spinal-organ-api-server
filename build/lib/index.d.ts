@@ -8,6 +8,7 @@ export * from "../preloadingScript/runPreloading";
 export * from "../preloadingScript/startupRole";
 export * from "../preloadingScript/snapshotPreloader";
 export * from "../preloadingScript/requestActivity";
+export * from "../preloadingScript/warmBuilding";
 export * from "../routes/snapshot/snapshotUtils";
 export declare function runServerRest(server: Server, app: Application, spinalAPIMiddleware: ISpinalAPIMiddleware, spinalIOMiddleware: ISpinalIOMiddleware, log_body?: boolean): Promise<{
     app: Application;

@@ -523,6 +523,11 @@ function routes(
     app,
     spinalAPIMiddleware
   );
+  require('./pages/inventoryPage')(
+    logger,
+    app,
+    spinalAPIMiddleware
+  );
   require('./geographicContext/room/readRoom')(
     logger,
     app,

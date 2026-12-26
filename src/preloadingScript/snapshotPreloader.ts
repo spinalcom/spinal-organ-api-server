@@ -138,7 +138,7 @@ function sleep(ms: number): Promise<void> {
  * @param {number} idleDelay
  * @return {*}  {Promise<void>}
  */
-async function waitForIdle(idleDelay: number): Promise<void> {
+export async function waitForIdle(idleDelay: number): Promise<void> {
   if (idleDelay <= 0) return;
   for (;;) {
     const idleFor = requestActivity.idleFor();

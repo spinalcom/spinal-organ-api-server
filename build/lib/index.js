@@ -58,6 +58,7 @@ __exportStar(require("../preloadingScript/runPreloading"), exports);
 __exportStar(require("../preloadingScript/startupRole"), exports);
 __exportStar(require("../preloadingScript/snapshotPreloader"), exports);
 __exportStar(require("../preloadingScript/requestActivity"), exports);
+__exportStar(require("../preloadingScript/warmBuilding"), exports);
 __exportStar(require("../routes/snapshot/snapshotUtils"), exports);
 const spinal_agent_monitoring_1 = require("spinal-agent-monitoring");
 function initApiServer(app, spinalAPIMiddleware, log_body = false) {

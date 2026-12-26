@@ -50,6 +50,14 @@ export interface IPreloadFailureGroup {
  */
 export declare function getFailuresFilePath(): string;
 /**
+ * Resolves once the API server has been quiet for `idleDelay` milliseconds :
+ * no request in flight, and none served recently.
+ *
+ * @param {number} idleDelay
+ * @return {*}  {Promise<void>}
+ */
+export declare function waitForIdle(idleDelay: number): Promise<void>;
+/**
  * The node snapshot, when there is a usable one : null when the file is
  * missing, or when it cannot be read (the reason is logged), so that a caller
  * can fall back to another preloading strategy.

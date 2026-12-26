@@ -33,6 +33,7 @@ const preloadingScript_1 = require("./preloadingScript");
 const snapshotPreloader_1 = require("./snapshotPreloader");
 const snapshotUtils_1 = require("../routes/snapshot/snapshotUtils");
 const startupRole_1 = require("./startupRole");
+const warmBuilding_1 = require("./warmBuilding");
 /**
  * Preloads the organ according to the startup role of this instance (see
  * getStartupRole) :
@@ -75,18 +76,20 @@ async function runPreloading(spinalAPIMiddleware, profileId, scriptOptions, star
         if (await runScript(spinalAPIMiddleware, profileId, scriptOptions)) {
             snapshotAfterScript(spinalAPIMiddleware, startupRole);
         }
+        loadBuilding(spinalAPIMiddleware, profileId);
         return 'script';
     }
     const snapshot = await (0, snapshotPreloader_1.findNodeSnapshot)();
     if (startupRole.role === 'fast') {
         if (!snapshot) {
             console.log(`${instance}listening right away, no node snapshot to load, the other instances run the preloading script`);
+            loadBuilding(spinalAPIMiddleware, profileId);
             return 'none';
         }
         console.log(`${instance}listening right away, the ${snapshot.nodes.length} nodes of the snapshot will be loaded during idle time`);
         (0, snapshotPreloader_1.runSnapshotPreloader)(spinalAPIMiddleware, profileId, snapshot).catch((err) => {
             console.error(`Error running the snapshot preloader:`, err?.message ?? err);
-        });
+        }).then(() => loadBuilding(spinalAPIMiddleware, profileId));
         return 'snapshot';
     }
     console.log(snapshot
@@ -105,8 +108,23 @@ async function runPreloading(spinalAPIMiddleware, profileId, scriptOptions, star
         if (await runScript(spinalAPIMiddleware, profileId, scriptOptions)) {
             snapshotAfterScript(spinalAPIMiddleware, startupRole);
         }
+        await loadBuilding(spinalAPIMiddleware, profileId);
     })();
     return 'background';
+}
+/**
+ * Loads the building in the background when KEEP_BUILDING_IN_MEMORY=1. Comes last : it only reads what the snapshot
+ * and the script did not, and the snapshot stays the nodes that were asked for.
+ */
+async function loadBuilding(spinalAPIMiddleware, profileId) {
+    if (!(0, warmBuilding_1.keepBuildingInMemory)())
+        return;
+    try {
+        await (0, warmBuilding_1.warmBuilding)(spinalAPIMiddleware, profileId);
+    }
+    catch (err) {
+        console.error(`Error loading the building in memory:`, err?.message ?? err);
+    }
 }
 /**
  * Runs the preloading script, logging its error if it fails.

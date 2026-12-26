@@ -7,6 +7,9 @@
 - POST /api/v1/equipment/read_static_details_multiple and the endpoint lists : no description of the relations is made when only a name is needed ; once loaded they answer 30 to 50 % faster.
 - Search of a node by its static id (find_node_in_context, find in a workflow or in an IoT network, commands) : on a converted hub, an id that does not exist is answered at once ; the whole context was walked for each one.
 
+- New route POST /api/v1/pages/inventory : what an inventory page shows (the selected node, the contexts, the categories, the groups and the inventory) in one call. Each part is the answer of the call it replaces.
+- KEEP_BUILDING_IN_MEMORY=1 (off by default) : after the start, the floors, the rooms, the equipment, their groups and their positions are loaded in the background, between the requests. The first call of a page is then as fast as the next ones.
+
 # 03-11-2026 -> v1.1.23
 
 - Compacted code for control_endpoint routes and now fetch the control endpoints linked to a potential bmsDevice
